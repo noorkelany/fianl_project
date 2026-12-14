@@ -1,0 +1,123 @@
+.completion-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: #edf2f1;
+  padding: 30px 20px;
+  box-sizing: border-box;
+}
+
+.completion-card {
+  width: 100%;
+  max-width: 700px;
+  padding: 45px;
+  background-color: white;
+  border: 1px solid #dce5e3;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* Completion icon */
+
+.completion-icon {
+  width: 85px;
+  height: 85px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 25px;
+  background-color: #e3f1ed;
+  color: #26756e;
+  border-radius: 50%;
+  font-size: 45px;
+  font-weight: bold;
+}
+
+/* Completion message */
+
+.completion-card h1 {
+  color: #26756e;
+  font-size: 30px;
+  margin-bottom: 20px;
+}
+
+.completion-description {
+  color: #748783;
+  font-size: 17px;
+  line-height: 1.8;
+}
+
+/* Research information */
+
+.completion-information {
+  background-color: #f4f7f6;
+  border: 1px solid #dce5e3;
+  border-radius: 12px;
+  padding: 20px;
+  margin: 30px 0;
+}
+
+.completion-information h2 {
+  color: #26756e;
+  font-size: 20px;
+}
+
+.completion-information p {
+  color: #263c40;
+  line-height: 1.8;
+}
+
+/* Participant code */
+
+.participant-code {
+  padding: 20px;
+  margin-bottom: 25px;
+  border: 1px dashed #26756e;
+  border-radius: 12px;
+}
+
+.participant-code p {
+  color: #748783;
+  margin-top: 0;
+}
+
+.participant-code strong {
+  display: block;
+  color: #26756e;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+/* Return home button */
+
+.completion-button {
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: 10px;
+  background-color: #26756e;
+  color: white;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.completion-button:hover {
+  background-color: #1d5e58;
+}
+
+/* Responsive design */
+
+@media (max-width: 600px) {
+  .completion-card {
+    padding: 25px;
+  }
+
+  .completion-card h1 {
+    font-size: 24px;
+  }
+}

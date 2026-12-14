@@ -59,8 +59,7 @@ const PORT = process.env.PORT || 5000;
  * Express server.
  *
  * @returns {Promise<void>}
- */
-async function startServer() {
+ */ async function startServer() {
   try {
     // Connect to MongoDB Atlas.
     await connectDB();
@@ -75,7 +74,16 @@ async function startServer() {
       process.exit(1);
     });
   } catch (error) {
-    console.error("Application startup failed:", error.name);
+    console.error("Application startup failed:", error.message);
+
+    // Display detailed database connection errors.
+    if (error.reason?.servers) {
+      for (const [address, server] of error.reason.servers) {
+        console.error("Server:", address);
+        console.error("Error:", server.error?.message);
+        console.error("Cause:", server.error?.cause?.message);
+      }
+    }
 
     process.exit(1);
   }

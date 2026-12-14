@@ -1,0 +1,301 @@
+.chat-page {
+  min-height: 100vh;
+  background-color: #edf2f1;
+  display: flex;
+  justify-content: center;
+  padding: 30px 20px;
+  box-sizing: border-box;
+  direction: rtl;
+}
+
+.chat-container {
+  width: 100%;
+  max-width: 1000px;
+  background-color: white;
+  border: 1px solid #dce5e3;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Chat header */
+
+.chat-header {
+  background-color: #26756e;
+  color: white;
+  text-align: center;
+  padding: 25px;
+}
+
+.chat-header h1 {
+  font-size: 28px;
+  margin: 0 0 10px;
+}
+
+.chat-header p {
+  font-size: 15px;
+  margin: 0;
+  color: #e1efed;
+}
+
+/* Research scenario */
+
+.chat-scenario {
+  margin: 20px;
+  padding: 18px;
+  background-color: #f4f7f6;
+  border: 1px solid #dce5e3;
+  border-radius: 12px;
+  color: #263c40;
+}
+
+.chat-scenario summary {
+  font-size: 17px;
+  font-weight: bold;
+  color: #26756e;
+  cursor: pointer;
+}
+
+.chat-scenario h3 {
+  color: #26756e;
+}
+
+.chat-scenario p {
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* Conversation messages */
+
+.chat-messages {
+  height: 50vh;
+  min-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 25px;
+  border-top: 1px solid #edf2f1;
+  border-bottom: 1px solid #edf2f1;
+}
+
+/* Empty conversation */
+
+.chat-empty {
+  margin: auto;
+  text-align: center;
+  color: #748783;
+}
+
+.chat-empty h2 {
+  font-size: 23px;
+  color: #26756e;
+}
+
+.chat-empty p {
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+/* Message bubbles */
+
+.chat-message {
+  max-width: 80%;
+  padding: 16px 20px;
+  border-radius: 16px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.chat-message p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font-size: 16px;
+}
+
+.message-author {
+  font-size: 13px;
+  font-weight: bold;
+}
+
+/* Therapist message */
+
+.therapist-message {
+  align-self: flex-start;
+  background-color: #26756e;
+  color: white;
+  border-top-right-radius: 4px;
+}
+
+.therapist-message .message-author {
+  color: #dcefeb;
+}
+
+/* AI message */
+
+.ai-message {
+  align-self: flex-end;
+  background-color: #f0f4f3;
+  color: #263c40;
+  border-top-left-radius: 4px;
+}
+
+.ai-message .message-author {
+  color: #26756e;
+}
+
+/* Loading and typing indicator */
+
+.chat-loading {
+  text-align: center;
+  color: #748783;
+}
+
+.ai-typing {
+  align-self: flex-end;
+  padding: 12px 18px;
+  background-color: #f0f4f3;
+  border-radius: 12px;
+  color: #748783;
+  font-size: 14px;
+  animation: typing-pulse 1.5s infinite;
+}
+
+@keyframes typing-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Message input */
+
+.chat-input-form {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 20px;
+}
+
+.chat-input-form textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #dce5e3;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.chat-input-form textarea:focus {
+  border-color: #26756e;
+  box-shadow: 0 0 0 3px rgba(38, 117, 110, 0.1);
+}
+
+/* Send button */
+
+.send-message-button {
+  background-color: #26756e;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 25px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.send-message-button:hover:not(:disabled) {
+  background-color: #1d5e58;
+}
+
+.send-message-button:disabled {
+  background-color: #c8d3d1;
+  cursor: not-allowed;
+}
+
+/* Research notice */
+
+.chat-notice {
+  margin: 0 20px 15px;
+  color: #748783;
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* End conversation button */
+
+.end-conversation-button {
+  margin: 0 20px 20px;
+  padding: 14px;
+  border: 1px solid #26756e;
+  border-radius: 10px;
+  background-color: white;
+  color: #26756e;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.end-conversation-button:hover:not(:disabled) {
+  background-color: #edf2f1;
+}
+
+.end-conversation-button:disabled {
+  border-color: #dce5e3;
+  color: #a4b3b0;
+  cursor: not-allowed;
+}
+
+/* Error message */
+
+.chat-error {
+  margin: 15px 20px;
+  padding: 12px;
+  background-color: #fef1f0;
+  color: #b42318;
+  border-radius: 8px;
+}
+
+/* Responsive design */
+
+@media (max-width: 600px) {
+  .chat-page {
+    padding: 10px;
+  }
+
+  .chat-header h1 {
+    font-size: 23px;
+  }
+
+  .chat-messages {
+    padding: 15px;
+  }
+
+  .chat-message {
+    max-width: 90%;
+    padding: 12px;
+  }
+
+  .chat-input-form {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .send-message-button {
+    padding: 10px 15px;
+  }
+}

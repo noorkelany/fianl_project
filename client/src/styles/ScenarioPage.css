@@ -1,0 +1,160 @@
+.scenario-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 20px;
+  background-color: #edf2f1;
+  direction: rtl;
+  box-sizing: border-box;
+}
+
+.scenario-card {
+  width: 100%;
+  max-width: 850px;
+  padding: 40px;
+  background-color: white;
+  border: 1px solid #dce5e3;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  box-sizing: border-box;
+}
+
+/* Progress indicator */
+
+.scenario-progress {
+  margin-bottom: 30px;
+  text-align: center;
+  color: #748783;
+}
+
+.scenario-progress .progress-track {
+  width: 100%;
+  height: 7px;
+  background-color: #dce5e3;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.scenario-progress .progress-fill {
+  width: 75%;
+  height: 100%;
+  background-color: #26756e;
+  border-radius: 10px;
+}
+
+/* Page header */
+
+.scenario-header {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.scenario-header h1 {
+  color: #26756e;
+  font-size: 32px;
+  margin-bottom: 12px;
+}
+
+.scenario-header p {
+  color: #748783;
+  font-size: 17px;
+}
+
+/* Scenario description */
+
+.scenario-description {
+  background-color: #f4f7f6;
+  border-right: 4px solid #26756e;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 25px;
+}
+
+.scenario-description h2 {
+  color: #26756e;
+  font-size: 23px;
+  margin-top: 0;
+}
+
+.scenario-description p {
+  color: #263c40;
+  font-size: 17px;
+  line-height: 1.9;
+}
+
+/* Research instructions */
+
+.scenario-instructions {
+  padding: 25px;
+  border: 1px solid #dce5e3;
+  border-radius: 12px;
+  margin-bottom: 30px;
+}
+
+.scenario-instructions h2 {
+  color: #26756e;
+  font-size: 21px;
+  margin-top: 0;
+}
+
+.scenario-instructions p {
+  color: #263c40;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+/* Start conversation button */
+
+.start-chat-button {
+  width: 100%;
+  padding: 16px;
+  background-color: #26756e;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.start-chat-button:hover:not(:disabled) {
+  background-color: #1d5e58;
+}
+
+.start-chat-button:disabled {
+  background-color: #c8d3d1;
+  cursor: not-allowed;
+}
+
+/* Error message */
+
+.scenario-card .error-message {
+  background-color: #fef1f0;
+  color: #b42318;
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+/* Responsive design */
+
+@media (max-width: 600px) {
+  .scenario-page {
+    padding: 20px 12px;
+  }
+
+  .scenario-card {
+    padding: 22px;
+  }
+
+  .scenario-header h1 {
+    font-size: 26px;
+  }
+
+  .scenario-description,
+  .scenario-instructions {
+    padding: 18px;
+  }
+}
