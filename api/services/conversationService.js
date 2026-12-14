@@ -12,7 +12,7 @@ const Conversation = require("../models/Conversation");
 const Participant = require("../models/Participant");
 const Scenario = require("../models/Scenario");
 const therapistBotService = require("./therapistBotService");
-
+const biasAnalysisService = require("./biasAnalysisService");
 /**
  * Creates a new conversation for a research participant.
  *
@@ -186,7 +186,7 @@ async function sendMessage(conversationId, message) {
       $inc: { __v: 1 },
     },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     },
   );
@@ -260,6 +260,21 @@ async function endConversation(conversationId) {
 
   if (!completedConversation) {
     throw new Error("Conversation changed. Please retry");
+  }
+
+  // Automatically analyze the completed conversation.
+  try {
+    console.log("Starting automatic bias analysis...");
+
+    const analysis = await biasAnalysisService.analyzeConversation(
+      completedConversation._id.toString(),
+    );
+
+    console.log("Automatic bias analysis completed successfully!");
+    console.log("Analysis ID:", analysis._id.toString());
+  } catch (error) {
+    // Preserve the completed conversation if analysis fails.
+    console.error("Automatic bias analysis failed:", error.message);
   }
 
   return completedConversation;

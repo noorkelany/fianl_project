@@ -177,6 +177,7 @@ const biasAnalysisSchema = new mongoose.Schema(
       ref: "Conversation",
       required: true,
       immutable: true,
+      unique: true,
     },
 
     therapistBiases: {

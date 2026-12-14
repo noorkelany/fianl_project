@@ -18,6 +18,7 @@ const participantRouter = require("./routers/participant.route");
 
 const scenarioRouter = require("./routers/scenario.route");
 const conversationRouter = require("./routers/conversation.route");
+const adminRouter = require("./routers/admin.route");
 
 // Create the Express application.
 const app = express();
@@ -40,6 +41,7 @@ app.use("/api/ai", aiRouter);
 app.use("/api/participants", participantRouter);
 app.use("/api/scenarios", scenarioRouter);
 app.use("/api/conversations", conversationRouter);
+app.use("/api/admin", adminRouter);
 
 // Test endpoint to verify that the server is running
 app.get("/", (req, res) => {
