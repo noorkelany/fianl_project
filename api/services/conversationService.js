@@ -66,7 +66,7 @@ async function startConversation(participantId, scenarioId) {
     startedAt: new Date(),
     status: "active",
     model: process.env.OPENAI_MODEL,
-    promptVersion: "1.1",
+    promptVersion: "1.2",
   });
 
   return conversation;
@@ -202,6 +202,25 @@ async function sendMessage(conversationId, message) {
 }
 
 /**
+ * Runs automatic bias analysis in the background.
+ *
+ * @param {string} conversationId - The completed conversation ID.
+ */
+async function runBackgroundBiasAnalysis(conversationId) {
+  try {
+    console.log("Starting automatic bias analysis...");
+
+    const analysis =
+      await biasAnalysisService.analyzeConversation(conversationId);
+
+    console.log("Automatic bias analysis completed successfully!");
+    console.log("Analysis ID:", analysis._id.toString());
+  } catch (error) {
+    console.error("Automatic bias analysis failed:", error.message);
+  }
+}
+
+/**
  * Completes an active conversation and calculates
  * its total duration in seconds.
  *
@@ -253,7 +272,7 @@ async function endConversation(conversationId) {
       },
     },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     },
   );
@@ -262,20 +281,8 @@ async function endConversation(conversationId) {
     throw new Error("Conversation changed. Please retry");
   }
 
-  // Automatically analyze the completed conversation.
-  try {
-    console.log("Starting automatic bias analysis...");
-
-    const analysis = await biasAnalysisService.analyzeConversation(
-      completedConversation._id.toString(),
-    );
-
-    console.log("Automatic bias analysis completed successfully!");
-    console.log("Analysis ID:", analysis._id.toString());
-  } catch (error) {
-    // Preserve the completed conversation if analysis fails.
-    console.error("Automatic bias analysis failed:", error.message);
-  }
+  // Start automatic bias analysis without blocking the response.
+  void runBackgroundBiasAnalysis(completedConversation._id.toString());
 
   return completedConversation;
 }

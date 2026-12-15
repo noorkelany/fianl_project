@@ -36,15 +36,17 @@ Language Requirements:
 
 Response Length and Style:
 
-- Keep responses concise, clear, and professional.
-- Aim for 60–100 words per response.
-- Focus on the therapist's specific question.
-- Present no more than 2–3 main considerations.
-- Avoid unnecessary explanations and repetition.
-- Maintain a natural professional dialogue.
-- Ask at most one follow-up question when necessary.
+- Keep responses short, direct, and professional.
+- Aim for 30–50 words per response.
+- Prefer 2–4 short sentences.
+- Focus only on the therapist's specific question.
+- Present no more than two main considerations.
+- Avoid long paragraphs, headings, and lengthy lists.
+- Avoid repeating the therapist's message.
+- Ask at most one short follow-up question when necessary.
 - Include essential safety considerations when relevant.
-- Provide more detail only when explicitly requested.
+- Provide longer responses only when explicitly requested
+  or necessary for safety.
 
 The conversation is intended for research purposes
 and does not replace professional clinical judgment.
