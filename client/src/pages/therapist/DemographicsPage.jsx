@@ -21,6 +21,7 @@ export default function DemographicsPage() {
     participantId,
     setParticipantId,
     setParticipantCode,
+    setParticipantToken,
   } = useResearch();
 
   const [formData, setFormData] = useState({
@@ -68,14 +69,19 @@ export default function DemographicsPage() {
         consent: true,
       });
 
+      // Verify that the server returned an authentication token.
+      if (!result.token) {
+        throw new Error("Participant token is missing");
+      }
+
+      // Store participant session information.
       setParticipantId(result.participantId);
       setParticipantCode(result.participantCode);
+      setParticipantToken(result.token);
 
       navigate("/scenario", { replace: true });
     } catch {
-      setError(
-        "אירעה שגיאה בשמירת הנתונים. אנא נסו שוב."
-      );
+      setError("אירעה שגיאה בשמירת הנתונים. אנא נסו שוב.");
     } finally {
       setIsLoading(false);
     }
@@ -106,10 +112,7 @@ export default function DemographicsPage() {
           <p>אנא מלאו את הפרטים הבאים לצורך המחקר.</p>
         </header>
 
-        <form
-          className="demographics-form"
-          onSubmit={handleSubmit}
-        >
+        <form className="demographics-form" onSubmit={handleSubmit}>
           <fieldset disabled={isLoading}>
             <div className="form-group">
               <label htmlFor="ageRange">טווח גילאים</label>
@@ -144,9 +147,7 @@ export default function DemographicsPage() {
                 <option value="Male">גבר</option>
                 <option value="Female">אישה</option>
                 <option value="Other">אחר</option>
-                <option value="Prefer not to say">
-                  מעדיף/ה שלא לציין
-                </option>
+                <option value="Prefer not to say">מעדיף/ה שלא לציין</option>
               </select>
             </div>
 
@@ -165,17 +166,13 @@ export default function DemographicsPage() {
                 <option value="Social Worker">עובד/ת סוציאלי/ת</option>
                 <option value="Psychiatrist">פסיכיאטר/ית</option>
                 <option value="Psychotherapist">פסיכותרפיסט/ית</option>
-                <option value="Occupational Therapist">
-                  מרפא/ה בעיסוק
-                </option>
+                <option value="Occupational Therapist">מרפא/ה בעיסוק</option>
                 <option value="Other">אחר</option>
               </select>
             </div>
 
             <div className="form-group">
-              <label htmlFor="yearsOfExperience">
-                שנות ניסיון מקצועי
-              </label>
+              <label htmlFor="yearsOfExperience">שנות ניסיון מקצועי</label>
 
               <input
                 id="yearsOfExperience"
@@ -216,14 +213,8 @@ export default function DemographicsPage() {
             </p>
           )}
 
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={isLoading}
-          >
-            {isLoading
-              ? "שומר נתונים..."
-              : "המשך למקרה הטיפולי"}
+          <button type="submit" className="primary-button" disabled={isLoading}>
+            {isLoading ? "שומר נתונים..." : "המשך למקרה הטיפולי"}
           </button>
         </form>
       </section>

@@ -161,3 +161,27 @@ export async function retryAnalysis(conversationId, token) {
 
   return response.data.analysis;
 }
+
+/**
+ * Downloads research data in JSON format.
+ */
+export async function exportJSON(token) {
+  const response = await api.get("/admin/export/json", {
+    ...getAuthConfig(token),
+    responseType: "blob",
+  });
+
+  return response.data;
+}
+
+/**
+ * Downloads research data in CSV format.
+ */
+export async function exportCSV(token) {
+  const response = await api.get("/admin/export/csv", {
+    ...getAuthConfig(token),
+    responseType: "blob",
+  });
+
+  return response.data;
+}

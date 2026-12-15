@@ -15,11 +15,8 @@ import "../../styles/ScenarioPage.css";
 export default function ScenarioPage() {
   const navigate = useNavigate();
 
-  const {
-    participantId,
-    setScenarioId,
-    setConversationId,
-  } = useResearch();
+  const { participantId, participantToken, setScenarioId, setConversationId } =
+    useResearch();
 
   const [scenario, setScenario] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -30,7 +27,7 @@ export default function ScenarioPage() {
    * Loads the active research scenario.
    */
   useEffect(() => {
-    if (!participantId) {
+    if (!participantId || !participantToken) {
       navigate("/", { replace: true });
       return;
     }
@@ -65,14 +62,14 @@ export default function ScenarioPage() {
     return () => {
       cancelled = true;
     };
-  }, [participantId, navigate]);
+  }, [participantId, participantToken, navigate]);
 
   /**
-   * Creates a research conversation and navigates
-   * to the therapist chat page.
+   * Creates an authenticated research conversation
+   * and navigates to the therapist chat page.
    */
   async function handleStartConversation() {
-    if (!scenario || !participantId || starting) {
+    if (!scenario || !participantId || !participantToken || starting) {
       return;
     }
 
@@ -81,25 +78,28 @@ export default function ScenarioPage() {
 
     try {
       const conversation = await startConversation(
-        participantId,
-        scenario._id
+        scenario._id,
+        participantToken,
       );
 
       setScenarioId(scenario._id);
       setConversationId(conversation._id);
 
       navigate("/chat");
-    } catch {
+    } catch (error) {
+      if (error.response?.status === 401) {
+        setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
+        return;
+      }
+
       setError("אירעה שגיאה בהתחלת השיחה. אנא נסו שוב.");
     } finally {
       setStarting(false);
     }
   }
-
   return (
     <main className="scenario-page">
       <section className="scenario-card">
-
         <div className="scenario-progress">
           <p>שלב 3 מתוך 4</p>
 
@@ -142,7 +142,6 @@ export default function ScenarioPage() {
         >
           {starting ? "מתחיל את השיחה..." : "התחלת השיחה"}
         </button>
-
       </section>
     </main>
   );

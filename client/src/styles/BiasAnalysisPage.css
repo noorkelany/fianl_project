@@ -1,0 +1,389 @@
+.bias-analysis-page {
+  min-height: 100vh;
+  background-color: #edf2f1;
+  color: #263c40;
+  direction: rtl;
+}
+
+/* Page header */
+
+.analysis-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 35px;
+  background-color: white;
+  border-bottom: 1px solid #dce5e3;
+}
+
+.analysis-header h1 {
+  color: #26756e;
+  font-size: 26px;
+  margin: 0 0 5px;
+}
+
+.analysis-header p {
+  color: #748783;
+  margin: 0;
+}
+
+.analysis-navigation {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.analysis-navigation button,
+.analysis-retry-button {
+  padding: 12px 20px;
+  background-color: #26756e;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.analysis-navigation button:hover,
+.analysis-retry-button:hover:not(:disabled) {
+  background-color: #1d5e58;
+}
+
+.analysis-retry-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Page content */
+
+.analysis-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 30px;
+}
+
+.analysis-notice {
+  padding: 18px;
+  background-color: #fff7e5;
+  color: #805b16;
+  border: 1px solid #ead9b0;
+  border-radius: 10px;
+  line-height: 1.8;
+  margin-bottom: 25px;
+}
+
+/* Statistics */
+
+.analysis-statistics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.analysis-stat-card {
+  padding: 25px;
+  background-color: white;
+  border: 1px solid #dce5e3;
+  border-radius: 14px;
+}
+
+.analysis-stat-card h3 {
+  font-size: 15px;
+  color: #748783;
+  margin: 0 0 15px;
+}
+
+.analysis-stat-card strong {
+  font-size: 34px;
+  color: #26756e;
+}
+
+/* Analysis sections */
+
+.analysis-section {
+  background-color: white;
+  border: 1px solid #dce5e3;
+  border-radius: 14px;
+  padding: 25px;
+  margin-bottom: 25px;
+}
+
+.analysis-section h2 {
+  color: #26756e;
+  font-size: 22px;
+  margin: 0 0 20px;
+}
+
+.analysis-section p {
+  line-height: 1.8;
+}
+
+/* Analysis metadata */
+
+.analysis-metadata {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.analysis-metadata > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background-color: #f5f8f7;
+  padding: 15px;
+  border-radius: 8px;
+}
+
+.analysis-metadata span {
+  font-size: 13px;
+  color: #748783;
+}
+
+.analysis-metadata strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.analysis-summary {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Analysis tabs */
+
+.analysis-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+.analysis-tabs button {
+  padding: 12px 20px;
+  border: 1px solid #dce5e3;
+  border-radius: 8px;
+  background-color: white;
+  color: #26756e;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.analysis-tabs button.active {
+  background-color: #26756e;
+  color: white;
+  border-color: #26756e;
+}
+
+/* Comparison */
+
+.comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.comparison-card {
+  background-color: #f5f8f7;
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.comparison-card h3 {
+  color: #26756e;
+  font-size: 18px;
+  margin-top: 0;
+}
+
+.comparison-card ul {
+  padding-right: 20px;
+}
+
+.comparison-card li {
+  line-height: 1.8;
+  margin-bottom: 10px;
+}
+
+.analysis-section .topic-origins-title {
+  margin-top: 30px;
+}
+
+/* Topic origins table */
+
+.topic-table-wrapper {
+  overflow-x: auto;
+}
+
+.topic-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.topic-table th {
+  background-color: #edf2f1;
+  text-align: right;
+  padding: 14px;
+}
+
+.topic-table td {
+  padding: 14px;
+  border-bottom: 1px solid #edf2f1;
+  overflow-wrap: anywhere;
+}
+
+/* Findings */
+
+.findings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.finding-card {
+  padding: 20px;
+  border: 1px solid #dce5e3;
+  border-radius: 12px;
+}
+
+.finding-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.finding-header h3 {
+  color: #263c40;
+  font-size: 18px;
+  margin: 0;
+}
+
+.finding-status {
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+
+/* Assessment statuses */
+
+.finding-status.potential_bias,
+.finding-status.potential_fallacy {
+  background-color: #fce8e8;
+  color: #a32d2d;
+}
+
+.finding-status.not_observed {
+  background-color: #e1f3e8;
+  color: #237344;
+}
+
+.finding-status.insufficient_evidence {
+  background-color: #fff4d6;
+  color: #946200;
+}
+
+.finding-status.not_applicable {
+  background-color: #edf2f1;
+  color: #748783;
+}
+
+.finding-explanation {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.finding-confidence {
+  font-size: 14px;
+  color: #748783;
+}
+
+/* Evidence */
+
+.finding-evidence {
+  margin-top: 20px;
+}
+
+.finding-evidence h4 {
+  color: #26756e;
+  margin-bottom: 12px;
+}
+
+.finding-evidence blockquote {
+  background-color: #f5f8f7;
+  border-right: 4px solid #26756e;
+  padding: 15px;
+  margin: 12px 0;
+  border-radius: 6px;
+}
+
+.finding-evidence blockquote p {
+  margin-top: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.finding-evidence small {
+  display: block;
+  color: #748783;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+/* Feedback */
+
+.analysis-loading {
+  text-align: center;
+  padding: 30px;
+  color: #748783;
+}
+
+.analysis-error {
+  padding: 15px;
+  background-color: #fef1f0;
+  color: #b42318;
+  border-radius: 8px;
+}
+
+/* Responsive design */
+
+@media (max-width: 1000px) {
+  .analysis-metadata {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .analysis-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px;
+  }
+
+  .analysis-content {
+    padding: 15px;
+  }
+
+  .analysis-statistics,
+  .analysis-metadata,
+  .comparison-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analysis-section {
+    padding: 18px;
+  }
+
+  .analysis-tabs button {
+    flex: 1;
+  }
+
+  .finding-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

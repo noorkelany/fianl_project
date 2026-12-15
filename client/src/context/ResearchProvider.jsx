@@ -1,8 +1,8 @@
 /**
  * Research Provider
  *
- * Manages research session state across
- * the therapist interface.
+ * Manages research session state and participant
+ * authentication across the therapist interface.
  */
 
 import { useState } from "react";
@@ -15,6 +15,9 @@ export default function ResearchProvider({ children }) {
   const [scenarioId, setScenarioId] = useState(null);
   const [conversationId, setConversationId] = useState(null);
 
+  // Stores the participant authentication token.
+  const [participantToken, setParticipantToken] = useState(null);
+
   /**
    * Clears the current research session.
    */
@@ -24,6 +27,7 @@ export default function ResearchProvider({ children }) {
     setParticipantCode(null);
     setScenarioId(null);
     setConversationId(null);
+    setParticipantToken(null);
   }
 
   return (
@@ -39,6 +43,8 @@ export default function ResearchProvider({ children }) {
         setScenarioId,
         conversationId,
         setConversationId,
+        participantToken,
+        setParticipantToken,
         resetResearch,
       }}
     >

@@ -1,11 +1,12 @@
 /**
  * Participant Service
  *
- * Handles participant registration and demographic
- * data storage for the research study.
+ * Handles participant registration, demographic
+ * data storage, and participant authentication.
  */
 
 const Participant = require("../models/Participant");
+const jwt = require("jsonwebtoken");
 
 /**
  * Creates a new research participant.
@@ -42,8 +43,38 @@ async function createParticipant(participantData) {
 }
 
 /**
+ * Generates an authentication token for a participant.
+ *
+ * @param {Object} participant - Research participant.
+ * @returns {string} Signed JWT token.
+ */
+function generateParticipantToken(participant) {
+  const secret = process.env.PARTICIPANT_JWT_SECRET;
+  const expiresIn = process.env.PARTICIPANT_JWT_EXPIRES_IN;
+
+  if (!secret || !expiresIn) {
+    throw new Error("Participant JWT configuration is missing");
+  }
+
+  return jwt.sign(
+    {
+      role: "participant",
+    },
+    secret,
+    {
+      subject: participant._id.toString(),
+      expiresIn,
+      algorithm: "HS256",
+      issuer: "therapy-support-api",
+      audience: "therapy-support-participant",
+    },
+  );
+}
+
+/**
  * Exports participant service functions.
  */
 module.exports = {
   createParticipant,
+  generateParticipantToken,
 };

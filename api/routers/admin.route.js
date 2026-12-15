@@ -9,6 +9,7 @@ const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const adminService = require("../services/adminService");
 const adminAuth = require("../middleware/adminAuth");
+const exportService = require("../services/exportService");
 
 const router = express.Router();
 
@@ -304,6 +305,67 @@ router.post("/analyses/:conversationId/retry", adminAuth, async (req, res) => {
 
     return res.status(500).json({
       error: "Failed to retry bias analysis",
+    });
+  }
+});
+/**
+ * GET /api/admin/export/json
+ *
+ * Exports the complete research dataset as JSON.
+ * Requires administrator authentication.
+ */
+router.get("/export/json", adminAuth, async (req, res) => {
+  try {
+    const json = await exportService.exportJSON();
+
+    const date = new Date().toISOString().slice(0, 10);
+
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="research-data-${date}.json"`,
+    );
+
+    res.setHeader("Cache-Control", "no-store");
+
+    return res.status(200).send(json);
+  } catch (error) {
+    console.error("JSON export failed:", error.message);
+
+    return res.status(500).json({
+      error: "Failed to export research data as JSON",
+    });
+  }
+});
+
+/**
+ * GET /api/admin/export/csv
+ *
+ * Exports conversation-based research data as CSV.
+ * Requires administrator authentication.
+ */
+router.get("/export/csv", adminAuth, async (req, res) => {
+  try {
+    const csv = await exportService.exportCSV();
+
+    const date = new Date().toISOString().slice(0, 10);
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="research-data-${date}.csv"`,
+    );
+
+    res.setHeader("Cache-Control", "no-store");
+
+    return res.status(200).send(csv);
+  } catch (error) {
+    console.error("CSV export failed:", error.message);
+
+    return res.status(500).json({
+      error: "Failed to export research data as CSV",
     });
   }
 });

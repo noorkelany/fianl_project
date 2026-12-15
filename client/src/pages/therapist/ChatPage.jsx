@@ -20,7 +20,7 @@ import { getScenarioById } from "../../services/scenarioService";
 
 export default function ChatPage() {
   const navigate = useNavigate();
-  const { conversationId, scenarioId } = useResearch();
+  const { conversationId, scenarioId, participantToken } = useResearch();
 
   const [scenarioOpen, setScenarioOpen] = useState(true);
   const [scenario, setScenario] = useState(null);
@@ -40,7 +40,7 @@ export default function ChatPage() {
    * Loads the conversation and its research scenario.
    */
   useEffect(() => {
-    if (!conversationId || !scenarioId) {
+    if (!conversationId || !scenarioId || !participantToken) {
       navigate("/", { replace: true });
       return;
     }
@@ -50,7 +50,7 @@ export default function ChatPage() {
     async function loadChat() {
       try {
         const [conversation, scenarioData] = await Promise.all([
-          getConversationById(conversationId),
+          getConversationById(conversationId, participantToken),
           getScenarioById(scenarioId),
         ]);
 
@@ -68,10 +68,15 @@ export default function ChatPage() {
 
         setMessages(conversation.messages);
         setScenario(scenarioData);
-      } catch {
-        if (!cancelled) {
-          setError("אירעה שגיאה בטעינת השיחה.");
+      } catch (error) {
+        if (cancelled) return;
+
+        if (error.response?.status === 401) {
+          setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
+          return;
         }
+
+        setError("אירעה שגיאה בטעינת השיחה.");
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -84,7 +89,7 @@ export default function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [conversationId, scenarioId, navigate]);
+  }, [conversationId, scenarioId, participantToken, navigate]);
 
   /**
    * Automatically scrolls to the latest message.
@@ -114,7 +119,11 @@ export default function ChatPage() {
     setError("");
 
     try {
-      const result = await sendMessage(conversationId, content);
+      const result = await sendMessage(
+        conversationId,
+        content,
+        participantToken,
+      );
 
       setMessages(result.conversation.messages);
       setMessage("");
@@ -123,7 +132,12 @@ export default function ChatPage() {
       if (messages.length === 0) {
         setScenarioOpen(false);
       }
-    } catch {
+    } catch (error) {
+      if (error.response?.status === 401) {
+        setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
+        return;
+      }
+
       setError("שליחת ההודעה נכשלה. אנא נסו שוב.");
     } finally {
       setSending(false);
@@ -149,11 +163,16 @@ export default function ChatPage() {
     setError("");
 
     try {
-      await endConversation(conversationId);
+      await endConversation(conversationId, participantToken);
 
       setCompleted(true);
       navigate("/completion", { replace: true });
-    } catch {
+    } catch (error) {
+      if (error.response?.status === 401) {
+        setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
+        return;
+      }
+
       setError("אירעה שגיאה בסיום השיחה. אנא נסו שוב.");
     } finally {
       setEnding(false);

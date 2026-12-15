@@ -1,8 +1,8 @@
 /**
  * Participant Router
  *
- * Provides API endpoints for participant registration
- * and demographic data collection.
+ * Provides API endpoints for participant registration,
+ * demographic data collection, and authentication.
  */
 
 const express = require("express");
@@ -13,7 +13,8 @@ const router = express.Router();
 /**
  * POST /api/participants
  *
- * Registers a new participant in the research study.
+ * Registers a new participant in the research study
+ * and returns an authentication token.
  */
 router.post("/", async (req, res) => {
   try {
@@ -41,10 +42,14 @@ router.post("/", async (req, res) => {
     const participant =
       await participantService.createParticipant(participantData);
 
+    // Generate a participant authentication token.
+    const token = participantService.generateParticipantToken(participant);
+
     return res.status(201).json({
       message: "Participant created successfully",
       participantId: participant._id,
       participantCode: participant.participantCode,
+      token,
     });
   } catch (error) {
     // Handle Mongoose validation errors.

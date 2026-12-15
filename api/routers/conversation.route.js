@@ -1,14 +1,18 @@
 /**
  * Conversation Router
  *
- * Provides API endpoints for creating, retrieving,
- * managing, and completing research conversations.
+ * Provides protected API endpoints for creating,
+ * retrieving, managing, and completing research conversations.
  */
 
 const express = require("express");
 const conversationService = require("../services/conversationService");
+const participantAuth = require("../middleware/participantAuth");
 
 const router = express.Router();
+
+// Protect all conversation endpoints.
+router.use(participantAuth);
 
 /**
  * Handles conversation service errors.
@@ -46,13 +50,46 @@ function handleError(error, res) {
 }
 
 /**
+ * Verifies that the conversation belongs to
+ * the authenticated participant.
+ */
+async function verifyConversationOwnership(req, res, next) {
+  try {
+    const { conversationId } = req.params;
+
+    const conversation =
+      await conversationService.getConversationById(conversationId);
+
+    // Prevent access to missing or unauthorized conversations.
+    if (
+      !conversation ||
+      conversation.participantId.toString() !== req.participant.id
+    ) {
+      return res.status(404).json({
+        error: "Conversation not found",
+      });
+    }
+
+    req.conversation = conversation;
+
+    next();
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+/**
  * POST /api/conversations
  *
- * Creates a new research conversation.
+ * Creates a new research conversation for
+ * the authenticated participant.
  */
 router.post("/", async (req, res) => {
   try {
-    const { participantId, scenarioId } = req.body || {};
+    const { scenarioId } = req.body || {};
+
+    // Use the authenticated participant ID.
+    const participantId = req.participant.id;
 
     const conversation = await conversationService.startConversation(
       participantId,
@@ -71,73 +108,70 @@ router.post("/", async (req, res) => {
 /**
  * GET /api/conversations/:conversationId
  *
- * Retrieves an existing conversation.
+ * Retrieves a conversation owned by the participant.
  */
-router.get("/:conversationId", async (req, res) => {
-  try {
-    const { conversationId } = req.params;
-
-    const conversation =
-      await conversationService.getConversationById(conversationId);
-
-    if (!conversation) {
-      return res.status(404).json({
-        error: "Conversation not found",
-      });
-    }
-
+router.get(
+  "/:conversationId",
+  verifyConversationOwnership,
+  async (req, res) => {
     return res.status(200).json({
-      conversation,
+      conversation: req.conversation,
     });
-  } catch (error) {
-    return handleError(error, res);
-  }
-});
+  },
+);
 
 /**
  * POST /api/conversations/:conversationId/messages
  *
  * Sends a message to the AI BOT and stores the response.
  */
-router.post("/:conversationId/messages", async (req, res) => {
-  try {
-    const { conversationId } = req.params;
-    const { message } = req.body || {};
+router.post(
+  "/:conversationId/messages",
+  verifyConversationOwnership,
+  async (req, res) => {
+    try {
+      const { conversationId } = req.params;
+      const { message } = req.body || {};
 
-    const result = await conversationService.sendMessage(
-      conversationId,
-      message,
-    );
+      const result = await conversationService.sendMessage(
+        conversationId,
+        message,
+      );
 
-    return res.status(200).json({
-      reply: result.reply,
-      conversation: result.conversation,
-    });
-  } catch (error) {
-    return handleError(error, res);
-  }
-});
+      return res.status(200).json({
+        reply: result.reply,
+        conversation: result.conversation,
+      });
+    } catch (error) {
+      return handleError(error, res);
+    }
+  },
+);
 
 /**
  * POST /api/conversations/:conversationId/end
  *
  * Completes an active research conversation.
  */
-router.post("/:conversationId/end", async (req, res) => {
-  try {
-    const { conversationId } = req.params;
+router.post(
+  "/:conversationId/end",
+  verifyConversationOwnership,
+  async (req, res) => {
+    try {
+      const { conversationId } = req.params;
 
-    const conversation =
-      await conversationService.endConversation(conversationId);
+      const conversation =
+        await conversationService.endConversation(conversationId);
 
-    return res.status(200).json({
-      message: "Conversation completed successfully",
-      conversation,
-    });
-  } catch (error) {
-    return handleError(error, res);
-  }
-});
+      return res.status(200).json({
+        message: "Conversation completed successfully",
+        conversation,
+      });
+    } catch (error) {
+      return handleError(error, res);
+    }
+  },
+);
 
 /**
  * Exports the conversation router.

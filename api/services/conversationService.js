@@ -66,7 +66,7 @@ async function startConversation(participantId, scenarioId) {
     startedAt: new Date(),
     status: "active",
     model: process.env.OPENAI_MODEL,
-    promptVersion: "1.0",
+    promptVersion: "1.1",
   });
 
   return conversation;
