@@ -146,7 +146,6 @@ export default function DemographicsPage() {
                 <option value="">נא לבחור</option>
                 <option value="Male">גבר</option>
                 <option value="Female">אישה</option>
-                <option value="Other">אחר</option>
                 <option value="Prefer not to say">מעדיף/ה שלא לציין</option>
               </select>
             </div>
@@ -166,7 +165,6 @@ export default function DemographicsPage() {
                 <option value="Social Worker">עובד/ת סוציאלי/ת</option>
                 <option value="Psychiatrist">פסיכיאטר/ית</option>
                 <option value="Psychotherapist">פסיכותרפיסט/ית</option>
-                <option value="Occupational Therapist">מרפא/ה בעיסוק</option>
                 <option value="Other">אחר</option>
               </select>
             </div>
