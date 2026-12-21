@@ -146,11 +146,42 @@ export async function getStatistics(token) {
 }
 
 /**
- * Retries bias analysis for a completed conversation.
+ * Retrieves the current research workflow progress.
  *
- * @param {string} conversationId - Conversation ID.
+ * @param {string} conversationId - Human conversation ID.
  * @param {string} token - Administrator access token.
- * @returns {Promise<Object>} Bias analysis result.
+ * @returns {Promise<Object>} Workflow progress.
+ */
+export async function getWorkflowStatus(conversationId, token) {
+  const response = await api.get(
+    `/admin/workflows/${conversationId}`,
+    getAuthConfig(token),
+  );
+
+  return response.data.workflow;
+}
+/**
+ * Executes the next step of the research workflow.
+ *
+ * @param {string} conversationId - Human conversation ID.
+ * @param {string} token - Administrator access token.
+ * @returns {Promise<Object>} Updated workflow progress.
+ */
+export async function advanceWorkflow(conversationId, token) {
+  const response = await api.post(
+    `/admin/workflows/${conversationId}/advance`,
+    {},
+    getAuthConfig(token),
+  );
+
+  return response.data.workflow;
+}
+/**
+ * Resumes an incomplete research workflow.
+ *
+ * @param {string} conversationId - Human conversation ID.
+ * @param {string} token - Administrator access token.
+ * @returns {Promise<Object>} Updated workflow progress.
  */
 export async function retryAnalysis(conversationId, token) {
   const response = await api.post(
@@ -159,15 +190,24 @@ export async function retryAnalysis(conversationId, token) {
     getAuthConfig(token),
   );
 
-  return response.data.analysis;
+  return response.data.workflow;
 }
 
 /**
  * Downloads research data in JSON format.
+ *
+ * @param {string} token - Administrator access token.
+ * @param {boolean} includeTestData - Include test data.
+ * @returns {Promise<Blob>} JSON file.
  */
-export async function exportJSON(token) {
+export async function exportJSON(token, includeTestData = false) {
   const response = await api.get("/admin/export/json", {
     ...getAuthConfig(token),
+
+    params: {
+      includeTestData,
+    },
+
     responseType: "blob",
   });
 
@@ -176,10 +216,19 @@ export async function exportJSON(token) {
 
 /**
  * Downloads research data in CSV format.
+ *
+ * @param {string} token - Administrator access token.
+ * @param {boolean} includeTestData - Include test data.
+ * @returns {Promise<Blob>} CSV file.
  */
-export async function exportCSV(token) {
+export async function exportCSV(token, includeTestData = false) {
   const response = await api.get("/admin/export/csv", {
     ...getAuthConfig(token),
+
+    params: {
+      includeTestData,
+    },
+
     responseType: "blob",
   });
 

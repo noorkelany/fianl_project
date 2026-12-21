@@ -12,7 +12,7 @@ const Admin = require("../models/Admin");
 const Participant = require("../models/Participant");
 const Conversation = require("../models/Conversation");
 const BiasAnalysis = require("../models/BiasAnalysis");
-const biasAnalysisService = require("./biasAnalysisService");
+const researchWorkflowService = require("./researchWorkflowService");
 const mongoose = require("mongoose");
 
 /**
@@ -88,12 +88,23 @@ async function loginAdmin(username, password) {
 }
 
 /**
- * Retrieves all research participants.
+ * Retrieves participants associated with the new study.
  *
  * @returns {Promise<Array>} List of research participants.
  */
 async function getParticipants() {
-  const participants = await Participant.find().sort({ createdAt: -1 }).lean();
+  // Retrieve participant IDs from human research conversations.
+  const participantIds = await Conversation.distinct("participantId", {
+    conversationType: "human_to_ai",
+    participantId: { $ne: null },
+  });
+
+  // Retrieve participants associated with the new study.
+  const participants = await Participant.find({
+    _id: { $in: participantIds },
+  })
+    .sort({ createdAt: -1 })
+    .lean();
 
   return participants;
 }
@@ -116,15 +127,14 @@ async function getParticipantById(participantId) {
 }
 
 /**
- * Retrieves all research conversations.
- *
- * Includes participant and scenario information
- * without loading the full conversation messages.
- *
- * @returns {Promise<Array>} List of research conversations.
+ * Retrieves conversations belonging to the new study.
  */
 async function getConversations() {
-  const conversations = await Conversation.find()
+  const conversations = await Conversation.find({
+    conversationType: {
+      $in: ["human_to_ai", "ai_to_ai"],
+    },
+  })
     .select("-messages")
     .populate("participantId", "participantCode profession")
     .populate("scenarioId", "title version")
@@ -154,14 +164,14 @@ async function getConversationById(conversationId) {
 }
 
 /**
- * Retrieves all research bias analyses.
- *
- * @returns {Promise<Array>} List of bias analyses.
+ * Retrieves comparative bias analyses.
  */
 async function getAnalyses() {
-  const analyses = await BiasAnalysis.find()
+  const analyses = await BiasAnalysis.find({
+    analysisType: "therapist_comparison",
+  })
     .select(
-      "conversationId summary analysisModel analysisPromptVersion reviewStatus createdAt updatedAt",
+      "analysisType conversationId aiConversationId summary analysisModel analysisPromptVersion reviewStatus createdAt updatedAt",
     )
     .populate("conversationId", "participantId scenarioId status")
     .sort({ createdAt: -1 })
@@ -169,7 +179,6 @@ async function getAnalyses() {
 
   return analyses;
 }
-
 /**
  * Retrieves a complete bias analysis by conversation ID.
  *
@@ -187,46 +196,132 @@ async function getAnalysisByConversationId(conversationId) {
 
   return analysis;
 }
-
 /**
- * Retrieves general research statistics
- * for the administrator dashboard.
+ * Retrieves statistics for the new research study.
+ *
+ * Separates human conversations, AI simulations,
+ * comparative analyses, and test data.
  *
  * @returns {Promise<Object>} Research statistics.
  */
 async function getStatistics() {
+  // Define research conversation filters.
+  const conversationFilter = {
+    conversationType: {
+      $in: ["human_to_ai", "ai_to_ai"],
+    },
+  };
+
+  const humanFilter = {
+    conversationType: "human_to_ai",
+  };
+
+  const aiFilter = {
+    conversationType: "ai_to_ai",
+  };
+
+  const analysisFilter = {
+    analysisType: "therapist_comparison",
+  };
+
+  // Retrieve research statistics.
   const [
-    totalParticipants,
+    participants,
     totalConversations,
+    humanConversations,
+    aiConversations,
     activeConversations,
     completedConversations,
     abandonedConversations,
+    completedHumanConversations,
+    completedAIConversations,
+    testConversations,
+    researchConversations,
     totalAnalyses,
     pendingReviews,
     reviewedAnalyses,
     needsRevisionAnalyses,
   ] = await Promise.all([
-    Participant.countDocuments(),
-    Conversation.countDocuments(),
-    Conversation.countDocuments({ status: "active" }),
-    Conversation.countDocuments({ status: "completed" }),
-    Conversation.countDocuments({ status: "abandoned" }),
-    BiasAnalysis.countDocuments(),
-    BiasAnalysis.countDocuments({ reviewStatus: "pending" }),
-    BiasAnalysis.countDocuments({ reviewStatus: "reviewed" }),
-    BiasAnalysis.countDocuments({ reviewStatus: "needs_revision" }),
+    getParticipants(),
+
+    Conversation.countDocuments(conversationFilter),
+
+    Conversation.countDocuments(humanFilter),
+
+    Conversation.countDocuments(aiFilter),
+
+    Conversation.countDocuments({
+      ...conversationFilter,
+      status: "active",
+    }),
+
+    Conversation.countDocuments({
+      ...conversationFilter,
+      status: "completed",
+    }),
+
+    Conversation.countDocuments({
+      ...conversationFilter,
+      status: "abandoned",
+    }),
+
+    Conversation.countDocuments({
+      ...humanFilter,
+      status: "completed",
+    }),
+
+    Conversation.countDocuments({
+      ...aiFilter,
+      status: "completed",
+    }),
+
+    Conversation.countDocuments({
+      ...conversationFilter,
+      isTest: { $ne: false },
+    }),
+
+    Conversation.countDocuments({
+      ...conversationFilter,
+      isTest: false,
+    }),
+
+    BiasAnalysis.countDocuments(analysisFilter),
+
+    BiasAnalysis.countDocuments({
+      ...analysisFilter,
+      reviewStatus: "pending",
+    }),
+
+    BiasAnalysis.countDocuments({
+      ...analysisFilter,
+      reviewStatus: "reviewed",
+    }),
+
+    BiasAnalysis.countDocuments({
+      ...analysisFilter,
+      reviewStatus: "needs_revision",
+    }),
   ]);
 
+  // Return structured research statistics.
   return {
     participants: {
-      total: totalParticipants,
+      total: participants.length,
     },
+
     conversations: {
       total: totalConversations,
+      human: humanConversations,
+      ai: aiConversations,
       active: activeConversations,
       completed: completedConversations,
       abandoned: abandonedConversations,
+      completedHuman: completedHumanConversations,
+      completedAI: completedAIConversations,
+      test: testConversations,
+      research: researchConversations,
     },
+
     analyses: {
       total: totalAnalyses,
       pendingReviews,
@@ -237,13 +332,24 @@ async function getStatistics() {
 }
 
 /**
- * Retries bias analysis for a completed conversation.
- *
- * @param {string} conversationId - Conversation ID.
- * @returns {Promise<Object>} Bias analysis result.
+ * Retrieves the current research workflow progress.
+ */
+async function getWorkflowStatus(conversationId) {
+  return await researchWorkflowService.getWorkflowStatus(conversationId);
+}
+
+/**
+ * Executes the next step of the research workflow.
+ */
+async function advanceWorkflow(conversationId) {
+  return await researchWorkflowService.advanceWorkflow(conversationId);
+}
+
+/**
+ * Resumes an incomplete research workflow.
  */
 async function retryAnalysis(conversationId) {
-  return await biasAnalysisService.analyzeConversation(conversationId);
+  return await researchWorkflowService.advanceWorkflow(conversationId);
 }
 
 module.exports = {
@@ -255,5 +361,7 @@ module.exports = {
   getAnalyses,
   getAnalysisByConversationId,
   getStatistics,
+  getWorkflowStatus,
+  advanceWorkflow,
   retryAnalysis,
 };

@@ -29,6 +29,11 @@ const GKS_BIAS_TYPES = [
  * Defines evidence associated with a research finding.
  */
 const evidenceSchema = new mongoose.Schema({
+  conversationId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Conversation",
+  },
+
   messageId: {
     type: mongoose.Schema.Types.ObjectId,
     required: true,
@@ -143,12 +148,22 @@ const comparisonSchema = new mongoose.Schema({
     default: [],
   },
 
+  limitations: {
+    type: [String],
+    default: [],
+  },
+
   topicOrigins: {
     type: [
       {
         topic: {
           type: String,
           required: true,
+        },
+
+        conversationId: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Conversation",
         },
 
         firstRaisedBy: {
@@ -172,12 +187,26 @@ const comparisonSchema = new mongoose.Schema({
  */
 const biasAnalysisSchema = new mongoose.Schema(
   {
+    analysisType: {
+      type: String,
+      enum: ["legacy", "therapist_comparison"],
+      default: "legacy",
+      immutable: true,
+    },
     conversationId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Conversation",
       required: true,
       immutable: true,
       unique: true,
+    },
+    aiConversationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Conversation",
+      required: function () {
+        return this.analysisType === "therapist_comparison";
+      },
+      immutable: true,
     },
 
     therapistBiases: {

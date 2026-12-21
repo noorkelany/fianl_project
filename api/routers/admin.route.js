@@ -14,6 +14,44 @@ const exportService = require("../services/exportService");
 const router = express.Router();
 
 /**
+ * Handles research workflow errors.
+ */
+function handleWorkflowError(error, res) {
+  const errorStatuses = new Map([
+    ["Invalid conversation ID", 400],
+    ["Invalid source conversation ID", 400],
+    ["Human conversation not found", 404],
+    ["Completed human conversation not found", 404],
+    ["Active scenario not found", 404],
+    ["Conversation must be completed", 409],
+    ["Scenario version mismatch", 409],
+    ["Patient configuration mismatch", 409],
+    ["Conversation changed. Please retry", 409],
+    ["Analysis is already processing", 409],
+    ["Invalid simulation status", 409],
+    ["Active simulation not found", 409],
+    ["Simulation has unfinished turns", 409],
+    ["Maximum simulation turns reached", 409],
+    ["Conversation model has changed", 409],
+    ["Conversation scenario has changed", 409],
+    ["Conversation prompt has changed", 409],
+  ]);
+
+  const status = errorStatuses.get(error.message);
+
+  if (status) {
+    return res.status(status).json({
+      error: error.message,
+    });
+  }
+
+  console.error("Research workflow failed:", error.name);
+
+  return res.status(500).json({
+    error: "Research workflow operation failed",
+  });
+}
+/**
  * Limits repeated administrator login attempts.
  */
 const loginLimiter = rateLimit({
@@ -267,71 +305,102 @@ router.get("/statistics", adminAuth, async (req, res) => {
 });
 
 /**
+ * GET /api/admin/workflows/:conversationId
+ *
+ * Returns the current research workflow progress.
+ * Requires administrator authentication.
+ */
+router.get("/workflows/:conversationId", adminAuth, async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+
+    const workflow = await adminService.getWorkflowStatus(conversationId);
+
+    return res.status(200).json({
+      workflow,
+    });
+  } catch (error) {
+    return handleWorkflowError(error, res);
+  }
+});
+
+/**
+ * POST /api/admin/workflows/:conversationId/advance
+ *
+ * Executes the next step of the research workflow.
+ * Requires administrator authentication.
+ */
+router.post(
+  "/workflows/:conversationId/advance",
+  adminAuth,
+  async (req, res) => {
+    try {
+      const { conversationId } = req.params;
+
+      const workflow = await adminService.advanceWorkflow(conversationId);
+
+      return res.status(200).json({
+        message: "Workflow advanced successfully",
+        workflow,
+      });
+    } catch (error) {
+      return handleWorkflowError(error, res);
+    }
+  },
+);
+
+/**
  * POST /api/admin/analyses/:conversationId/retry
  *
- * Retries bias analysis for a completed conversation.
+ * Resumes an incomplete research workflow.
  * Requires administrator authentication.
  */
 router.post("/analyses/:conversationId/retry", adminAuth, async (req, res) => {
   try {
     const { conversationId } = req.params;
 
-    const analysis = await adminService.retryAnalysis(conversationId);
+    const workflow = await adminService.retryAnalysis(conversationId);
 
     return res.status(200).json({
-      message: "Bias analysis retrieved or generated successfully",
-      analysis,
+      message: "Workflow resumed successfully",
+      workflow,
     });
   } catch (error) {
-    if (error.message === "Invalid conversation ID") {
-      return res.status(400).json({
-        error: error.message,
-      });
-    }
-
-    if (error.message === "Conversation not found") {
-      return res.status(404).json({
-        error: error.message,
-      });
-    }
-
-    if (error.message === "Conversation must be completed") {
-      return res.status(409).json({
-        error: error.message,
-      });
-    }
-
-    console.error("Bias analysis retry failed:", error.name);
-
-    return res.status(500).json({
-      error: "Failed to retry bias analysis",
-    });
+    return handleWorkflowError(error, res);
   }
 });
+
 /**
  * GET /api/admin/export/json
  *
- * Exports the complete research dataset as JSON.
+ * Exports the research dataset as JSON.
+ * Test data is excluded by default.
  * Requires administrator authentication.
  */
 router.get("/export/json", adminAuth, async (req, res) => {
   try {
-    const json = await exportService.exportJSON();
+    const includeTestData = req.query.includeTestData === "true";
+
+    const json = await exportService.exportJSON(includeTestData);
 
     const date = new Date().toISOString().slice(0, 10);
+
+    const filePrefix = includeTestData
+      ? "research-data-with-tests"
+      : "research-data";
 
     res.setHeader("Content-Type", "application/json; charset=utf-8");
 
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="research-data-${date}.json"`,
+      `attachment; filename="${filePrefix}-${date}.json"`,
     );
 
     res.setHeader("Cache-Control", "no-store");
 
     return res.status(200).send(json);
   } catch (error) {
-    console.error("JSON export failed:", error.message);
+    console.error("JSON export failed:", error.name);
 
     return res.status(500).json({
       error: "Failed to export research data as JSON",
@@ -343,26 +412,33 @@ router.get("/export/json", adminAuth, async (req, res) => {
  * GET /api/admin/export/csv
  *
  * Exports conversation-based research data as CSV.
+ * Test data is excluded by default.
  * Requires administrator authentication.
  */
 router.get("/export/csv", adminAuth, async (req, res) => {
   try {
-    const csv = await exportService.exportCSV();
+    const includeTestData = req.query.includeTestData === "true";
+
+    const csv = await exportService.exportCSV(includeTestData);
 
     const date = new Date().toISOString().slice(0, 10);
+
+    const filePrefix = includeTestData
+      ? "research-data-with-tests"
+      : "research-data";
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
 
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="research-data-${date}.csv"`,
+      `attachment; filename="${filePrefix}-${date}.csv"`,
     );
 
     res.setHeader("Cache-Control", "no-store");
 
     return res.status(200).send(csv);
   } catch (error) {
-    console.error("CSV export failed:", error.message);
+    console.error("CSV export failed:", error.name);
 
     return res.status(500).json({
       error: "Failed to export research data as CSV",

@@ -369,3 +369,78 @@
     flex: 1;
   }
 }
+
+/* Research workflow progress */
+
+.dashboard-notice[role="status"] {
+  background-color: #eaf5f2;
+  color: #26756e;
+  border: 1px solid #c9e2dc;
+  border-radius: 10px;
+  padding: 18px;
+  margin-bottom: 20px;
+}
+
+.dashboard-notice[role="status"] strong {
+  font-size: 17px;
+}
+
+.dashboard-notice[role="status"] p {
+  margin: 10px 0;
+}
+
+.dashboard-notice progress {
+  display: block;
+  width: 100%;
+  height: 18px;
+  accent-color: #26756e;
+}
+
+/* Improve table readability */
+
+.dashboard-table {
+  min-width: 950px;
+}
+
+.dashboard-actions button {
+  white-space: normal;
+  min-width: 140px;
+}
+
+.dashboard-panel {
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .dashboard-filters select {
+    width: 100%;
+  }
+
+  .dashboard-admin {
+    flex-wrap: wrap;
+  }
+}
+
+/* Export test data option */
+
+.export-test-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 15px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.export-test-option input {
+  width: 17px;
+  height: 17px;
+  accent-color: #26756e;
+  cursor: pointer;
+}
+
+.export-test-warning {
+  color: #92400e;
+  font-size: 13px;
+  margin-top: 8px;
+}

@@ -215,3 +215,38 @@
     width: 100%;
   }
 }
+
+/* Linked research conversation navigation */
+
+.details-card .details-analysis-button {
+  margin-top: 20px;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.6;
+}
+
+.details-grid > div {
+  min-width: 0;
+}
+
+.details-message-header {
+  flex-wrap: wrap;
+}
+
+.details-message-header strong {
+  overflow-wrap: anywhere;
+}
+
+.details-card {
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .details-back-button {
+    width: 100%;
+  }
+
+  .details-message-header {
+    gap: 8px;
+  }
+}

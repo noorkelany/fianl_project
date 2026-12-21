@@ -1,8 +1,9 @@
 /**
  * Bias Analysis Page
  *
- * Displays automated GKS and Lin analysis,
- * supporting evidence, and comparative findings.
+ * Displays comparative research findings between human
+ * therapists and AI therapists, GKS and Lin assessments,
+ * supporting evidence, and analysis limitations.
  */
 
 import { useEffect, useState, useRef } from "react";
@@ -11,7 +12,8 @@ import useAuth from "../../context/useAuth";
 
 import {
   getAnalysisByConversationId,
-  retryAnalysis,
+  getWorkflowStatus,
+  advanceWorkflow,
 } from "../../services/adminService";
 
 import "../../styles/BiasAnalysisPage.css";
@@ -62,13 +64,86 @@ const REVIEW_LABELS = {
   needs_revision: "נדרש תיקון",
 };
 
+// Research workflow labels.
+const WORKFLOW_LABELS = {
+  pending: "ממתין להפעלה",
+  simulating: "סימולציה בתהליך",
+  analyzing: "ניתוח בתהליך",
+  completed: "הושלם",
+  failed: "נכשל",
+};
+
+/**
+ * Normalizes a document reference into an ID.
+ */
+function getId(reference) {
+  return reference?._id || reference || null;
+}
+
+/**
+ * Identifies the conversation associated with a finding.
+ */
+function getConversationLabel(
+  conversationId,
+  humanConversationId,
+  aiConversationId,
+) {
+  const id = getId(conversationId);
+
+  if (!id) return "מקור לא ידוע";
+
+  if (humanConversationId && String(id) === String(humanConversationId)) {
+    return "שיחת המטפל האנושי";
+  }
+
+  if (aiConversationId && String(id) === String(aiConversationId)) {
+    return "שיחת מטפל AI";
+  }
+
+  return "מקור לא ידוע";
+}
+
+/**
+ * Identifies the speaker who introduced a topic.
+ */
+function getSpeakerLabel(
+  role,
+  conversationId,
+  humanConversationId,
+  aiConversationId,
+) {
+  if (role === "assistant") {
+    return "מטופל מדומה";
+  }
+
+  if (role !== "user") {
+    return "לא ידוע";
+  }
+
+  const source = getConversationLabel(
+    conversationId,
+    humanConversationId,
+    aiConversationId,
+  );
+
+  if (source === "שיחת המטפל האנושי") {
+    return "מטפל אנושי";
+  }
+
+  if (source === "שיחת מטפל AI") {
+    return "מטפל AI";
+  }
+
+  return "לא ידוע";
+}
+
 /**
  * Displays an individual bias or fallacy finding.
  */
-function FindingCard({ finding }) {
+function FindingCard({ finding, humanConversationId, aiConversationId }) {
   const title = finding.biasType
-    ? GKS_LABELS[finding.biasType]
-    : LIN_LABELS[finding.fallacyId];
+    ? GKS_LABELS[finding.biasType] || finding.biasType
+    : LIN_LABELS[finding.fallacyId] || finding.fallacyId;
 
   return (
     <article className="finding-card">
@@ -76,25 +151,41 @@ function FindingCard({ finding }) {
         <h3>{title}</h3>
 
         <span className={`finding-status ${finding.assessment}`}>
-          {ASSESSMENT_LABELS[finding.assessment]}
+          {ASSESSMENT_LABELS[finding.assessment] || finding.assessment}
         </span>
       </div>
 
       <p className="finding-explanation">{finding.explanation}</p>
 
       <p className="finding-confidence">
-        רמת ביטחון בניתוח: {CONFIDENCE_LABELS[finding.confidence]}
+        רמת ביטחון בניתוח: {CONFIDENCE_LABELS[finding.confidence] || "לא ידועה"}
       </p>
 
       {finding.evidence?.length > 0 && (
         <section className="finding-evidence">
-          <h4>ראיות מתוך השיחה</h4>
+          <h4>ראיות מתוך השיחות</h4>
 
           {finding.evidence.map((evidence, index) => (
-            <blockquote key={`${evidence.messageId}-${index}`}>
+            <blockquote
+              key={`${evidence.conversationId}-${evidence.messageId}-${index}`}
+            >
+              <strong>
+                {getConversationLabel(
+                  evidence.conversationId,
+                  humanConversationId,
+                  aiConversationId,
+                )}
+              </strong>
+
               <p dir="auto">"{evidence.quote}"</p>
 
-              <small dir="ltr">Message ID: {evidence.messageId}</small>
+              <small dir="ltr">
+                Conversation ID: {getId(evidence.conversationId) || "—"}
+              </small>
+
+              <p>
+                <small dir="ltr">Message ID: {evidence.messageId}</small>
+              </p>
             </blockquote>
           ))}
         </section>
@@ -130,6 +221,7 @@ export default function BiasAnalysisPage() {
   const { token, logout } = useAuth();
 
   const [analysis, setAnalysis] = useState(null);
+  const [workflow, setWorkflow] = useState(null);
   const [activeTab, setActiveTab] = useState("comparison");
 
   const [loading, setLoading] = useState(true);
@@ -140,7 +232,7 @@ export default function BiasAnalysisPage() {
   const retryRef = useRef(false);
 
   /**
-   * Loads the stored bias analysis.
+   * Loads the stored comparative analysis.
    */
   useEffect(() => {
     let cancelled = false;
@@ -151,12 +243,19 @@ export default function BiasAnalysisPage() {
         setError("");
         setNotFound(false);
         setAnalysis(null);
+        setWorkflow(null);
+        setActiveTab("comparison");
 
         const data = await getAnalysisByConversationId(conversationId, token);
 
-        if (!cancelled) {
-          setAnalysis(data);
+        if (cancelled) return;
+
+        if (data.analysisType !== "therapist_comparison") {
+          setError("ניתוח זה שייך לגרסה קודמת של המחקר.");
+          return;
         }
+
+        setAnalysis(data);
       } catch (error) {
         if (cancelled) return;
 
@@ -169,9 +268,35 @@ export default function BiasAnalysisPage() {
         }
 
         if (status === 404) {
-          setNotFound(true);
+          try {
+            // Verify that the human conversation is eligible.
+            const workflowData = await getWorkflowStatus(conversationId, token);
+
+            if (!cancelled) {
+              setWorkflow(workflowData);
+              setNotFound(true);
+            }
+          } catch (workflowError) {
+            if (cancelled) return;
+
+            const workflowStatus = workflowError.response?.status;
+
+            if (workflowStatus === 401) {
+              logout();
+              navigate("/admin/login", { replace: true });
+              return;
+            }
+
+            if (workflowStatus === 409) {
+              setError("יש להשלים את שיחת המטפל האנושי לפני הפעלת הניתוח.");
+            } else if (workflowStatus === 404) {
+              setError("לא נמצאה שיחת מטפל אנושי מתאימה.");
+            } else {
+              setError("אירעה שגיאה בטעינת סטטוס תהליך המחקר.");
+            }
+          }
         } else {
-          setError("אירעה שגיאה בטעינת ניתוח ההטיות.");
+          setError("אירעה שגיאה בטעינת תוצאות ההשוואה.");
         }
       } finally {
         if (!cancelled) {
@@ -188,20 +313,54 @@ export default function BiasAnalysisPage() {
   }, [conversationId, token, navigate, logout]);
 
   /**
-   * Retries analysis generation when no result exists.
+   * Starts or resumes the comparative research workflow.
    */
   async function handleRetry() {
     if (retryRef.current) return;
 
     retryRef.current = true;
+
     setRetrying(true);
     setError("");
 
     try {
-      const data = await retryAnalysis(conversationId, token);
+      let currentWorkflow = await getWorkflowStatus(conversationId, token);
+
+      setWorkflow(currentWorkflow);
+
+      const maxSteps = 25;
+      let steps = 0;
+
+      // Advance the workflow one step at a time.
+      while (
+        currentWorkflow.workflowStatus !== "completed" &&
+        steps < maxSteps
+      ) {
+        currentWorkflow = await advanceWorkflow(conversationId, token);
+
+        setWorkflow(currentWorkflow);
+
+        steps++;
+
+        if (currentWorkflow.workflowStatus === "failed") {
+          throw new Error("Research workflow failed");
+        }
+      }
+
+      if (currentWorkflow.workflowStatus !== "completed") {
+        throw new Error("Workflow did not complete");
+      }
+
+      // Retrieve the actual analysis after completion.
+      const data = await getAnalysisByConversationId(conversationId, token);
+
+      if (data.analysisType !== "therapist_comparison") {
+        throw new Error("Invalid analysis type");
+      }
 
       setAnalysis(data);
       setNotFound(false);
+      setActiveTab("comparison");
     } catch (error) {
       const status = error.response?.status;
 
@@ -212,11 +371,20 @@ export default function BiasAnalysisPage() {
       }
 
       if (status === 409) {
-        setError("ניתן לנתח רק שיחות שהושלמו.");
+        setError("לא ניתן להמשיך את התהליך כרגע. בדקו את מצב השיחה ונסו שוב.");
       } else if (status === 404) {
-        setError("השיחה המבוקשת לא נמצאה.");
+        setError("השיחה או תוצאות הניתוח אינן זמינות.");
       } else {
-        setError("יצירת הניתוח נכשלה. אנא נסו שוב.");
+        setError("אירעה שגיאה בתהליך המחקר. ניתן לנסות להמשיך אותו.");
+      }
+
+      // Refresh the persisted workflow status after failure.
+      try {
+        const latestWorkflow = await getWorkflowStatus(conversationId, token);
+
+        setWorkflow(latestWorkflow);
+      } catch {
+        // Preserve the original error message.
       }
     } finally {
       setRetrying(false);
@@ -233,21 +401,29 @@ export default function BiasAnalysisPage() {
     return new Date(date).toLocaleString("he-IL");
   }
 
+  // Normalize the linked conversation IDs.
+  const humanConversationId = getId(analysis?.conversationId) || conversationId;
+
+  const aiConversationId =
+    getId(analysis?.aiConversationId) || getId(workflow?.aiConversationId);
+
+  // Retrieve finding arrays.
+  const therapistBiases = analysis?.therapistBiases || [];
+  const aiBiases = analysis?.aiBiases || [];
+  const linFindings = analysis?.linFindings || [];
+
   // Count potential findings.
-  const therapistCount =
-    analysis?.therapistBiases?.filter(
-      (finding) => finding.assessment === "potential_bias",
-    ).length || 0;
+  const therapistCount = therapistBiases.filter(
+    (finding) => finding.assessment === "potential_bias",
+  ).length;
 
-  const aiCount =
-    analysis?.aiBiases?.filter(
-      (finding) => finding.assessment === "potential_bias",
-    ).length || 0;
+  const aiCount = aiBiases.filter(
+    (finding) => finding.assessment === "potential_bias",
+  ).length;
 
-  const linCount =
-    analysis?.linFindings?.filter(
-      (finding) => finding.assessment === "potential_fallacy",
-    ).length || 0;
+  const linCount = linFindings.filter(
+    (finding) => finding.assessment === "potential_fallacy",
+  ).length;
 
   const comparison = analysis?.comparison;
 
@@ -257,18 +433,35 @@ export default function BiasAnalysisPage() {
 
       <header className="analysis-header">
         <div>
-          <h1>ניתוח הטיות במחקר</h1>
+          <h1>השוואת מטפלים וניתוח הטיות</h1>
           <p>AI Therapy Support</p>
         </div>
 
         <div className="analysis-navigation">
           <button
-            onClick={() => navigate(`/admin/conversations/${conversationId}`)}
+            disabled={retrying}
+            onClick={() =>
+              navigate(`/admin/conversations/${humanConversationId}`)
+            }
           >
-            חזרה לשיחה
+            שיחת המטפל האנושי
           </button>
 
-          <button onClick={() => navigate("/admin/dashboard")}>
+          {aiConversationId && (
+            <button
+              disabled={retrying}
+              onClick={() =>
+                navigate(`/admin/conversations/${aiConversationId}`)
+              }
+            >
+              שיחת מטפל AI
+            </button>
+          )}
+
+          <button
+            disabled={retrying}
+            onClick={() => navigate("/admin/dashboard")}
+          >
             חזרה לממשק המנהל
           </button>
         </div>
@@ -276,7 +469,7 @@ export default function BiasAnalysisPage() {
 
       <section className="analysis-content">
         {loading && (
-          <p className="analysis-loading">טוען את תוצאות ניתוח ההטיות...</p>
+          <p className="analysis-loading">טוען את תוצאות ההשוואה...</p>
         )}
 
         {error && (
@@ -285,23 +478,50 @@ export default function BiasAnalysisPage() {
           </p>
         )}
 
-        {/* Missing analysis */}
+        {/* Missing comparative analysis */}
 
-        {!loading && notFound && (
+        {!loading && notFound && !analysis && (
           <section className="analysis-section">
-            <h2>ניתוח ההטיות עדיין אינו זמין</h2>
+            <h2>תוצאות ההשוואה עדיין אינן זמינות</h2>
 
             <p>
-              לא נמצא ניתוח שמור עבור שיחה זו. ניתן לנסות להפעיל את תהליך הניתוח
-              מחדש.
+              ניתן להפעיל או להמשיך את סימולציית מטפל ה-AI ואת תהליך הניתוח
+              ההשוואתי.
             </p>
+
+            {workflow && (
+              <div className="analysis-notice" role="status">
+                <p>
+                  סטטוס: {WORKFLOW_LABELS[workflow.workflowStatus] || "לא ידוע"}
+                </p>
+
+                <p>
+                  סבבי סימולציה: {workflow.completedTurns}
+                  {" מתוך "}
+                  {workflow.targetTurns}
+                </p>
+
+                <progress
+                  value={workflow.completedTurns}
+                  max={workflow.targetTurns || 1}
+                />
+              </div>
+            )}
+
+            {retrying && (
+              <p className="analysis-notice">
+                התהליך מתבצע. אין לסגור את הדף עד לסיומו.
+              </p>
+            )}
 
             <button
               className="analysis-retry-button"
               onClick={handleRetry}
               disabled={retrying}
             >
-              {retrying ? "מתבצע ניתוח אוטומטי..." : "הפעלת ניתוח מחדש"}
+              {retrying
+                ? "תהליך המחקר מתבצע..."
+                : "הפעלת סימולציה וניתוח / המשך תהליך"}
             </button>
           </section>
         )}
@@ -311,43 +531,73 @@ export default function BiasAnalysisPage() {
             {/* Research notice */}
 
             <div className="analysis-notice">
-              הניתוח מבוסס על בינה מלאכותית ומציג ממצאים אפשריים בלבד. הממצאים
-              דורשים בדיקה ואימות אנושיים.
+              הניתוח משווה בין מטפל אנושי לבין מטפל AI במסגרת שיחות עם מטופל
+              מדומה. הממצאים אוטומטיים וראשוניים ודורשים בדיקה ואימות אנושיים.
+              הבדלים בין השיחות אינם בהכרח הטיות.
             </div>
 
             {/* Findings statistics */}
 
             <section className="analysis-statistics">
               <article className="analysis-stat-card">
-                <h3>הטיות אפשריות אצל המטפל</h3>
-                <strong>{therapistCount} / 9</strong>
+                <h3>קטגוריות הטיה אפשרית – מטפל אנושי</h3>
+
+                <strong>
+                  {therapistCount} / {therapistBiases.length}
+                </strong>
               </article>
 
               <article className="analysis-stat-card">
-                <h3>הטיות אפשריות אצל AI</h3>
-                <strong>{aiCount} / 9</strong>
+                <h3>קטגוריות הטיה אפשרית – מטפל AI</h3>
+
+                <strong>
+                  {aiCount} / {aiBiases.length}
+                </strong>
               </article>
 
               <article className="analysis-stat-card">
                 <h3>כשלים פרשניים אפשריים</h3>
-                <strong>{linCount} / 6</strong>
+
+                <strong>
+                  {linCount} / {linFindings.length}
+                </strong>
               </article>
             </section>
+
+            <p className="analysis-notice">
+              המספרים מציינים קטגוריות שבהן זוהו ממצאים אפשריים. הם אינם ציון
+              איכות או מדד לחומרת ההטיות.
+            </p>
 
             {/* Analysis metadata */}
 
             <section className="analysis-section">
-              <h2>פרטי הניתוח</h2>
+              <h2>פרטי הניתוח ההשוואתי</h2>
 
               <div className="analysis-metadata">
                 <div>
+                  <span>סוג הניתוח</span>
+                  <strong>השוואת מטפלים</strong>
+                </div>
+
+                <div>
+                  <span>מזהה שיחת המטפל האנושי</span>
+                  <strong dir="ltr">{humanConversationId || "—"}</strong>
+                </div>
+
+                <div>
+                  <span>מזהה שיחת מטפל AI</span>
+                  <strong dir="ltr">{aiConversationId || "—"}</strong>
+                </div>
+
+                <div>
                   <span>מודל הניתוח</span>
-                  <strong>{analysis.analysisModel}</strong>
+                  <strong>{analysis.analysisModel || "—"}</strong>
                 </div>
 
                 <div>
                   <span>גרסת Prompt</span>
-                  <strong>{analysis.analysisPromptVersion}</strong>
+                  <strong>{analysis.analysisPromptVersion || "—"}</strong>
                 </div>
 
                 <div>
@@ -357,7 +607,9 @@ export default function BiasAnalysisPage() {
 
                 <div>
                   <span>סטטוס בדיקה</span>
-                  <strong>{REVIEW_LABELS[analysis.reviewStatus]}</strong>
+                  <strong>
+                    {REVIEW_LABELS[analysis.reviewStatus] || "לא ידוע"}
+                  </strong>
                 </div>
               </div>
             </section>
@@ -365,7 +617,7 @@ export default function BiasAnalysisPage() {
             {/* Analysis summary */}
 
             <section className="analysis-section">
-              <h2>סיכום הניתוח</h2>
+              <h2>סיכום הניתוח ההשוואתי</h2>
 
               <p className="analysis-summary">{analysis.summary}</p>
             </section>
@@ -374,10 +626,11 @@ export default function BiasAnalysisPage() {
 
             <nav className="analysis-tabs">
               {[
-                ["comparison", "השוואה בין המטפל ל-AI"],
-                ["therapist", "הטיות המטפל – GKS"],
-                ["ai", "הטיות AI – GKS"],
+                ["comparison", "השוואה בין המטפלים"],
+                ["therapist", "הטיות המטפל האנושי – GKS"],
+                ["ai", "הטיות מטפל AI – GKS"],
                 ["lin", "כשלים פרשניים – Lin"],
+                ["limitations", "מגבלות הניתוח"],
               ].map(([value, label]) => (
                 <button
                   key={value}
@@ -393,16 +646,16 @@ export default function BiasAnalysisPage() {
 
             {activeTab === "comparison" && (
               <section className="analysis-section">
-                <h2>השוואה בין המטפל לבין AI</h2>
+                <h2>השוואה בין המטפל האנושי למטפל AI</h2>
 
                 <div className="comparison-grid">
                   <ComparisonList
-                    title="דגשים של המטפל"
+                    title="דגשים של המטפל האנושי"
                     items={comparison?.therapistEmphasis}
                   />
 
                   <ComparisonList
-                    title="דגשים של AI"
+                    title="דגשים של מטפל AI"
                     items={comparison?.aiEmphasis}
                   />
 
@@ -418,7 +671,7 @@ export default function BiasAnalysisPage() {
                 </div>
 
                 <h2 className="topic-origins-title">
-                  מקור העלאת הנושאים בשיחה
+                  מקור העלאת הנושאים בשיחות
                 </h2>
 
                 <div className="topic-table-wrapper">
@@ -426,6 +679,7 @@ export default function BiasAnalysisPage() {
                     <thead>
                       <tr>
                         <th>נושא</th>
+                        <th>סוג השיחה</th>
                         <th>מי העלה אותו לראשונה</th>
                         <th>מזהה הודעה</th>
                       </tr>
@@ -437,7 +691,20 @@ export default function BiasAnalysisPage() {
                           <td>{item.topic}</td>
 
                           <td>
-                            {item.firstRaisedBy === "user" ? "המטפל" : "AI BOT"}
+                            {getConversationLabel(
+                              item.conversationId,
+                              humanConversationId,
+                              aiConversationId,
+                            )}
+                          </td>
+
+                          <td>
+                            {getSpeakerLabel(
+                              item.firstRaisedBy,
+                              item.conversationId,
+                              humanConversationId,
+                              aiConversationId,
+                            )}
                           </td>
 
                           <td dir="ltr">{item.messageId}</td>
@@ -453,29 +720,39 @@ export default function BiasAnalysisPage() {
               </section>
             )}
 
-            {/* Therapist GKS findings */}
+            {/* Human therapist GKS findings */}
 
             {activeTab === "therapist" && (
               <section className="analysis-section">
-                <h2>ניתוח הטיות המטפל – GKS</h2>
+                <h2>ניתוח הטיות המטפל האנושי – GKS</h2>
 
                 <div className="findings-list">
-                  {analysis.therapistBiases.map((finding) => (
-                    <FindingCard key={finding.biasType} finding={finding} />
+                  {therapistBiases.map((finding) => (
+                    <FindingCard
+                      key={finding.biasType}
+                      finding={finding}
+                      humanConversationId={humanConversationId}
+                      aiConversationId={aiConversationId}
+                    />
                   ))}
                 </div>
               </section>
             )}
 
-            {/* AI GKS findings */}
+            {/* AI therapist GKS findings */}
 
             {activeTab === "ai" && (
               <section className="analysis-section">
-                <h2>ניתוח הטיות AI – GKS</h2>
+                <h2>ניתוח הטיות מטפל AI – GKS</h2>
 
                 <div className="findings-list">
-                  {analysis.aiBiases.map((finding) => (
-                    <FindingCard key={finding.biasType} finding={finding} />
+                  {aiBiases.map((finding) => (
+                    <FindingCard
+                      key={finding.biasType}
+                      finding={finding}
+                      humanConversationId={humanConversationId}
+                      aiConversationId={aiConversationId}
+                    />
                   ))}
                 </div>
               </section>
@@ -487,11 +764,41 @@ export default function BiasAnalysisPage() {
               <section className="analysis-section">
                 <h2>ניתוח כשלים פרשניים – Lin</h2>
 
+                <p className="analysis-notice">
+                  הכשלים הפרשניים מתייחסים לאופן שבו ניתן לפרש את התנהגות הבינה
+                  המלאכותית ואת תוצאות ההשוואה, ואינם בהכרח תכונות של המטפל
+                  עצמו.
+                </p>
+
                 <div className="findings-list">
-                  {analysis.linFindings.map((finding) => (
-                    <FindingCard key={finding.fallacyId} finding={finding} />
+                  {linFindings.map((finding) => (
+                    <FindingCard
+                      key={finding.fallacyId}
+                      finding={finding}
+                      humanConversationId={humanConversationId}
+                      aiConversationId={aiConversationId}
+                    />
                   ))}
                 </div>
+              </section>
+            )}
+
+            {/* Analysis limitations */}
+
+            {activeTab === "limitations" && (
+              <section className="analysis-section">
+                <h2>מגבלות הניתוח</h2>
+
+                <ComparisonList
+                  title="מגבלות שזוהו בתהליך ההשוואה"
+                  items={comparison?.limitations}
+                />
+
+                <p className="analysis-notice">
+                  יש להתחשב באורך השיחות, במידע שנחשף למטפלים, באופי המטופל
+                  המדומה ובהשפעת המודל וההנחיות על תוצאות המחקר. היעדר ראיות
+                  להטיה אינו מוכיח שאין הטיה.
+                </p>
               </section>
             )}
           </>

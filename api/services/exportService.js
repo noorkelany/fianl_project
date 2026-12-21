@@ -1,36 +1,117 @@
 /**
  * Export Service
  *
- * Retrieves research data and converts it
- * into JSON and CSV formats.
+ * Retrieves research data from the new study
+ * and converts it into JSON and CSV formats.
  */
 
+const mongoose = require("mongoose");
 const Participant = require("../models/Participant");
 const Conversation = require("../models/Conversation");
 const BiasAnalysis = require("../models/BiasAnalysis");
 const Scenario = require("../models/Scenario");
 
 /**
- * Retrieves all research data.
+ * Retrieves data belonging to the new research study.
  *
+ * @param {boolean} includeTestData - Include test conversations.
  * @returns {Promise<Object>} Research dataset.
  */
-async function getResearchData() {
-  const [participants, conversations, analyses, scenarios] = await Promise.all([
-    Participant.find().lean(),
-    Conversation.find().lean(),
-    BiasAnalysis.find().lean(),
-    Scenario.find().lean(),
+async function getResearchData(includeTestData = false) {
+  // Include only conversations from the new study.
+  const conversationFilter = {
+    conversationType: {
+      $in: ["human_to_ai", "ai_to_ai"],
+    },
+  };
+
+  // Exclude test data by default.
+  if (!includeTestData) {
+    conversationFilter.isTest = false;
+  }
+
+  const conversations = await Conversation.find(conversationFilter)
+    .sort({ createdAt: 1 })
+    .lean();
+
+  // Retrieve IDs associated with the exported conversations.
+  const conversationIds = conversations.map((conversation) => conversation._id);
+
+  const participantIds = conversations
+    .filter(
+      (conversation) =>
+        conversation.conversationType === "human_to_ai" &&
+        conversation.participantId,
+    )
+    .map((conversation) => conversation.participantId);
+
+  const scenarioIds = conversations.map(
+    (conversation) => conversation.scenarioId,
+  );
+
+  // Retrieve related participants, analyses, and scenarios.
+  const [participants, analyses, scenarios] = await Promise.all([
+    Participant.find({
+      _id: { $in: participantIds },
+    }).lean(),
+
+    BiasAnalysis.find({
+      analysisType: "therapist_comparison",
+      conversationId: { $in: conversationIds },
+      aiConversationId: { $in: conversationIds },
+    }).lean(),
+
+    Scenario.find({
+      _id: { $in: scenarioIds },
+      studyVersion: "2.0",
+    })
+      .select("-patientProfile")
+      .lean(),
   ]);
+
+  // Separate human conversations and AI simulations.
+  const humanConversations = conversations.filter(
+    (conversation) => conversation.conversationType === "human_to_ai",
+  );
+
+  const aiConversations = conversations.filter(
+    (conversation) => conversation.conversationType === "ai_to_ai",
+  );
+
+  const testConversations = conversations.filter(
+    (conversation) => conversation.isTest !== false,
+  );
+
+  const researchConversations = conversations.filter(
+    (conversation) => conversation.isTest === false,
+  );
 
   return {
     exportedAt: new Date().toISOString(),
+    studyVersion: "2.0",
+    includesTestData: includeTestData,
 
     statistics: {
       totalParticipants: participants.length,
       totalConversations: conversations.length,
+      totalHumanConversations: humanConversations.length,
+      totalAIConversations: aiConversations.length,
+      totalTestConversations: testConversations.length,
+      totalResearchConversations: researchConversations.length,
       totalAnalyses: analyses.length,
       totalScenarios: scenarios.length,
+
+      completedHumanConversations: humanConversations.filter(
+        (conversation) => conversation.status === "completed",
+      ).length,
+
+      completedAIConversations: aiConversations.filter(
+        (conversation) => conversation.status === "completed",
+      ).length,
+
+      pendingReviews: analyses.filter(
+        (analysis) => analysis.reviewStatus === "pending",
+      ).length,
     },
 
     participants,
@@ -41,23 +122,17 @@ async function getResearchData() {
 }
 
 /**
- * Exports the complete research dataset as JSON.
+ * Exports the research dataset as JSON.
  *
+ * @param {boolean} includeTestData - Include test data.
  * @returns {Promise<string>} JSON content.
  */
-async function exportJSON() {
-  const data = await getResearchData();
+async function exportJSON(includeTestData = false) {
+  const data = await getResearchData(includeTestData);
 
   return JSON.stringify(data, null, 2);
 }
 
-/**
- * Escapes CSV values and prevents spreadsheet
- * formula injection.
- *
- * @param {*} value - Value to convert.
- * @returns {string} Escaped CSV value.
- */
 function escapeCSV(value) {
   if (value === null || value === undefined) {
     return '""';
@@ -65,7 +140,10 @@ function escapeCSV(value) {
 
   let text;
 
-  if (value instanceof Date) {
+  // Convert MongoDB ObjectIds to plain strings.
+  if (value instanceof mongoose.Types.ObjectId) {
+    text = value.toString();
+  } else if (value instanceof Date) {
     text = value.toISOString();
   } else if (typeof value === "object") {
     text = JSON.stringify(value);
@@ -85,12 +163,16 @@ function escapeCSV(value) {
  * Exports conversation-based research data as CSV.
  *
  * Each row represents one conversation.
+ * Comparative findings are included only in human rows
+ * to prevent duplicate analysis results.
  *
+ * @param {boolean} includeTestData - Include test data.
  * @returns {Promise<string>} CSV content.
  */
-async function exportCSV() {
-  const data = await getResearchData();
+async function exportCSV(includeTestData = false) {
+  const data = await getResearchData(includeTestData);
 
+  // Create lookup maps for related documents.
   const participantsMap = new Map(
     data.participants.map((participant) => [
       String(participant._id),
@@ -109,8 +191,32 @@ async function exportCSV() {
     ]),
   );
 
+  const aiAnalysesMap = new Map(
+    data.analyses.map((analysis) => [
+      String(analysis.aiConversationId),
+      analysis,
+    ]),
+  );
+
+  const simulationsMap = new Map(
+    data.conversations
+      .filter(
+        (conversation) =>
+          conversation.conversationType === "ai_to_ai" &&
+          conversation.sourceConversationId,
+      )
+      .map((conversation) => [
+        String(conversation.sourceConversationId),
+        conversation,
+      ]),
+  );
+
   const headers = [
     "Conversation ID",
+    "Conversation Type",
+    "Is Test Data",
+    "Source Human Conversation ID",
+    "Linked AI Conversation ID",
     "Participant Code",
     "Age Range",
     "Gender",
@@ -124,25 +230,34 @@ async function exportCSV() {
     "Scenario Instructions",
     "Scenario Version",
     "Conversation Status",
+    "Workflow Status",
     "Started At",
     "Ended At",
     "Duration Seconds",
+    "Target Turns",
     "Message Count",
+    "Therapist Message Count",
+    "Patient Message Count",
     "Conversation Model",
     "Conversation Prompt Version",
+    "Patient Prompt Version",
+    "Therapist Prompt Version",
     "Messages",
     "Analysis Available",
-    "Therapist Potential Bias Count",
+    "Analysis ID",
+    "Analysis Type",
+    "Human Potential Bias Count",
     "AI Potential Bias Count",
     "Potential Lin Fallacy Count",
-    "Therapist Biases",
-    "AI Biases",
+    "Human Therapist Biases",
+    "AI Therapist Biases",
     "Lin Findings",
-    "Therapist Emphasis",
-    "AI Emphasis",
+    "Human Therapist Emphasis",
+    "AI Therapist Emphasis",
     "Similarities",
     "Differences",
     "Topic Origins",
+    "Analysis Limitations",
     "Analysis Summary",
     "Analysis Model",
     "Analysis Prompt Version",
@@ -151,11 +266,41 @@ async function exportCSV() {
   ];
 
   const rows = data.conversations.map((conversation) => {
+    const conversationId = String(conversation._id);
+
+    const isHuman = conversation.conversationType === "human_to_ai";
+
     const participant = participantsMap.get(String(conversation.participantId));
 
     const scenario = scenariosMap.get(String(conversation.scenarioId));
 
-    const analysis = analysesMap.get(String(conversation._id));
+    // Find the analysis associated with either conversation.
+    const linkedAnalysis = isHuman
+      ? analysesMap.get(conversationId)
+      : aiAnalysesMap.get(conversationId);
+
+    // Include full analysis findings only in the human row.
+    const analysis = isHuman ? linkedAnalysis : null;
+
+    const linkedSimulation = simulationsMap.get(conversationId);
+
+    const sourceHumanConversationId = isHuman
+      ? conversationId
+      : linkedAnalysis?.conversationId || conversation.sourceConversationId;
+
+    const linkedAIConversationId = isHuman
+      ? linkedAnalysis?.aiConversationId || linkedSimulation?._id
+      : conversationId;
+
+    const messages = conversation.messages || [];
+
+    const therapistMessageCount = messages.filter(
+      (message) => message.role === "user",
+    ).length;
+
+    const patientMessageCount = messages.filter(
+      (message) => message.role === "assistant",
+    ).length;
 
     const therapistBiasCount = analysis?.therapistBiases?.filter(
       (finding) => finding.assessment === "potential_bias",
@@ -170,7 +315,11 @@ async function exportCSV() {
     ).length;
 
     return [
-      String(conversation._id),
+      conversationId,
+      conversation.conversationType,
+      conversation.isTest !== false,
+      sourceHumanConversationId,
+      linkedAIConversationId,
       participant?.participantCode,
       participant?.ageRange,
       participant?.gender,
@@ -182,16 +331,24 @@ async function exportCSV() {
       scenario?.title,
       scenario?.description,
       scenario?.instructions,
-      scenario?.version,
+      conversation.scenarioVersion,
       conversation.status,
+      conversation.workflowStatus,
       conversation.startedAt,
       conversation.endedAt,
       conversation.duration,
-      conversation.messages?.length || 0,
+      conversation.targetTurns,
+      messages.length,
+      therapistMessageCount,
+      patientMessageCount,
       conversation.model,
       conversation.promptVersion,
-      conversation.messages,
-      Boolean(analysis),
+      conversation.patientPromptVersion,
+      conversation.therapistPromptVersion,
+      messages,
+      Boolean(linkedAnalysis),
+      linkedAnalysis?._id,
+      linkedAnalysis?.analysisType,
       therapistBiasCount,
       aiBiasCount,
       linFallacyCount,
@@ -203,6 +360,7 @@ async function exportCSV() {
       analysis?.comparison?.similarities,
       analysis?.comparison?.differences,
       analysis?.comparison?.topicOrigins,
+      analysis?.comparison?.limitations,
       analysis?.summary,
       analysis?.analysisModel,
       analysis?.analysisPromptVersion,

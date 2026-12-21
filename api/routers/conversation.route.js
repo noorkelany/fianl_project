@@ -32,6 +32,8 @@ function handleError(error, res) {
     ["Conversation changed. Please retry", 409],
     ["Conversation model has changed", 409],
     ["Invalid AI response", 502],
+    ["Conversation scenario has changed", 409],
+    ["Conversation prompt has changed", 409],
   ]);
 
   const status = errorStatuses.get(error.message);
@@ -63,7 +65,8 @@ async function verifyConversationOwnership(req, res, next) {
     // Prevent access to missing or unauthorized conversations.
     if (
       !conversation ||
-      conversation.participantId.toString() !== req.participant.id
+      conversation.conversationType !== "human_to_ai" ||
+      conversation.participantId?.toString() !== req.participant.id
     ) {
       return res.status(404).json({
         error: "Conversation not found",

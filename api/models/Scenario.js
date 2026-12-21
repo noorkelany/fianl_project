@@ -1,19 +1,12 @@
 /**
  * Scenario Model
  *
- * Defines fictional therapeutic case studies
- * presented to research participants before
- * interacting with the Therapist BOT.
- *
- * Supports consistent research conditions
- * and scenario version tracking.
+ * Defines fictional therapeutic scenarios and
+ * patient profiles for research simulations.
  */
 
 const mongoose = require("mongoose");
 
-/**
- * Defines the scenario schema.
- */
 const scenarioSchema = new mongoose.Schema(
   {
     title: {
@@ -34,6 +27,22 @@ const scenarioSchema = new mongoose.Schema(
       trim: true,
     },
 
+    patientProfile: {
+      type: String,
+      trim: true,
+      select: false,
+      required: function () {
+        return this.studyVersion === "2.0";
+      },
+    },
+
+    studyVersion: {
+      type: String,
+      enum: ["1.0", "2.0"],
+      default: "1.0",
+      immutable: true,
+    },
+
     version: {
       type: Number,
       required: true,
@@ -52,7 +61,4 @@ const scenarioSchema = new mongoose.Schema(
   },
 );
 
-/**
- * Creates and exports the Scenario model.
- */
 module.exports = mongoose.model("Scenario", scenarioSchema);

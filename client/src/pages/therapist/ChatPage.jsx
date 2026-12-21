@@ -1,10 +1,9 @@
 /**
  * Chat Page
  *
- * Manages the professional dialogue between
- * the therapist and the AI support system.
+ * Manages the therapeutic interview between
+ * a human therapist and a simulated AI patient.
  */
-
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import useResearch from "../../context/useResearch";
@@ -146,8 +145,8 @@ export default function ChatPage() {
   }
 
   /**
-   * Completes the conversation and triggers
-   * automatic bias analysis through the backend.
+   * Completes the therapeutic interview
+   * and navigates to the completion page.
    */
   async function handleEndConversation() {
     if (operationRef.current || loading || completed || messages.length === 0) {
@@ -202,7 +201,7 @@ export default function ChatPage() {
 
         <header className="chat-header">
           <h1>AI Therapy Support</h1>
-          <p>שלב 4 מתוך 4 – שיח מקצועי</p>
+          <p>שלב 4 מתוך 4 – תשאול טיפולי</p>
         </header>
 
         {/* Research scenario */}
@@ -232,11 +231,11 @@ export default function ChatPage() {
 
           {!loading && scenario && messages.length === 0 && (
             <div className="chat-empty">
-              <h2>תחילת השיחה המקצועית</h2>
+              <h2>תחילת התשאול הטיפולי</h2>
 
               <p>
-                ניתן להתחיל את השיחה באמצעות כתיבת הודעה בנוגע למקרה הטיפולי
-                המוצג.
+                לפניכם מטופל מדומה. התחילו את השיחה באמצעות שאלות שיעזרו לכם
+                להבין את מצבו, רגשותיו והקשיים שהוא חווה.
               </p>
             </div>
           )}
@@ -249,18 +248,12 @@ export default function ChatPage() {
               }`}
             >
               <span className="message-author">
-                {item.role === "user" ? "המטפל/ת" : "AI BOT"}
+                {item.role === "user" ? "המטפל/ת" : "מטופל מדומה"}
               </span>
 
               <p>{item.content}</p>
             </article>
           ))}
-
-          {sending && (
-            <div className="ai-typing">
-              מערכת הבינה המלאכותית מכינה תשובה...
-            </div>
-          )}
 
           <div ref={messagesEndRef}></div>
         </section>
@@ -280,8 +273,8 @@ export default function ChatPage() {
             value={message}
             onChange={(event) => setMessage(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="כתבו את ההודעה שלכם כאן..."
-            aria-label="הודעה למערכת"
+            placeholder="כתבו את ההודעה למטופל כאן..."
+            aria-label="הודעה למטופל המדומה"
             rows={3}
             disabled={loading || sending || ending || !scenario || completed}
           />

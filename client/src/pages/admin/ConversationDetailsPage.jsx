@@ -1,14 +1,18 @@
 /**
  * Conversation Details Page
  *
- * Displays participant information, scenario details,
- * conversation metadata, and the complete dialogue.
+ * Displays research conversation metadata, participant information,
+ * simulated patient dialogue, and linked research conversations.
  */
 
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import useAuth from "../../context/useAuth";
-import { getConversationById } from "../../services/adminService";
+
+import {
+  getConversationById,
+  getWorkflowStatus,
+} from "../../services/adminService";
 
 import "../../styles/ConversationDetailsPage.css";
 
@@ -18,11 +22,13 @@ export default function ConversationDetailsPage() {
   const { token, logout } = useAuth();
 
   const [conversation, setConversation] = useState(null);
+  const [workflow, setWorkflow] = useState(null);
+  const [workflowError, setWorkflowError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   /**
-   * Loads the selected conversation.
+   * Loads the selected conversation and its research workflow.
    */
   useEffect(() => {
     let cancelled = false;
@@ -31,11 +37,49 @@ export default function ConversationDetailsPage() {
       try {
         setLoading(true);
         setError("");
+        setConversation(null);
+        setWorkflow(null);
+        setWorkflowError("");
 
         const data = await getConversationById(conversationId, token);
 
-        if (!cancelled) {
-          setConversation(data);
+        if (cancelled) return;
+
+        setConversation(data);
+
+        // Determine the human conversation associated with the workflow.
+        let humanConversationId = null;
+
+        if (
+          data.conversationType === "human_to_ai" &&
+          data.status === "completed"
+        ) {
+          humanConversationId = data._id;
+        } else if (data.conversationType === "ai_to_ai") {
+          humanConversationId =
+            data.sourceConversationId?._id || data.sourceConversationId;
+        }
+
+        // Retrieve the linked simulation and analysis status.
+        if (humanConversationId) {
+          try {
+            const workflowData = await getWorkflowStatus(
+              humanConversationId,
+              token,
+            );
+
+            if (!cancelled) {
+              setWorkflow(workflowData);
+            }
+          } catch (workflowError) {
+            if (workflowError.response?.status === 401) {
+              throw workflowError;
+            }
+
+            if (!cancelled) {
+              setWorkflowError("לא ניתן לטעון את פרטי ההשוואה המשויכת לשיחה.");
+            }
+          }
         }
       } catch (error) {
         if (cancelled) return;
@@ -103,9 +147,65 @@ export default function ConversationDetailsPage() {
     return labels[status] || status;
   }
 
+  /**
+   * Translates conversation type.
+   */
+  function getConversationTypeLabel(type) {
+    const labels = {
+      human_to_ai: "מטפל אנושי מול מטופל AI",
+      ai_to_ai: "מטפל AI מול מטופל AI",
+      legacy: "שיחה מגרסה קודמת",
+    };
+
+    return labels[type] || "לא ידוע";
+  }
+
+  /**
+   * Translates research workflow status.
+   */
+  function getWorkflowLabel(status) {
+    const labels = {
+      pending: "ממתין להפעלה",
+      simulating: "סימולציה בתהליך",
+      analyzing: "ניתוח בתהליך",
+      completed: "הושלם",
+      failed: "נכשל",
+    };
+
+    return labels[status] || "לא ידוע";
+  }
+
+  /**
+   * Returns the speaker label according to the conversation type.
+   */
+  function getSpeakerLabel(role) {
+    if (conversation?.conversationType === "legacy") {
+      return role === "user" ? "המטפל" : "AI BOT";
+    }
+
+    if (role === "assistant") {
+      return "מטופל מדומה";
+    }
+
+    return conversation?.conversationType === "ai_to_ai"
+      ? "מטפל AI"
+      : "מטפל אנושי";
+  }
+
   const participant = conversation?.participantId;
   const scenario = conversation?.scenarioId;
   const messages = conversation?.messages || [];
+
+  const isHumanConversation = conversation?.conversationType === "human_to_ai";
+
+  const isAIConversation = conversation?.conversationType === "ai_to_ai";
+
+  const humanConversationId = isHumanConversation
+    ? conversation?._id
+    : conversation?.sourceConversationId?._id ||
+      conversation?.sourceConversationId;
+
+  const aiConversationId = workflow?.aiConversationId;
 
   return (
     <main className="conversation-details-page" dir="rtl">
@@ -138,43 +238,60 @@ export default function ConversationDetailsPage() {
           <>
             {/* Participant information */}
 
-            <section className="details-card">
-              <h2>פרטי המשתתף</h2>
+            {isHumanConversation && (
+              <section className="details-card">
+                <h2>פרטי המשתתף</h2>
 
-              <div className="details-grid">
-                <div>
-                  <span>קוד משתתף</span>
-                  <strong dir="ltr">
-                    {participant?.participantCode || "—"}
-                  </strong>
-                </div>
+                <div className="details-grid">
+                  <div>
+                    <span>קוד משתתף</span>
+                    <strong dir="ltr">
+                      {participant?.participantCode || "—"}
+                    </strong>
+                  </div>
 
-                <div>
-                  <span>טווח גילאים</span>
-                  <strong>{participant?.ageRange || "—"}</strong>
-                </div>
+                  <div>
+                    <span>טווח גילאים</span>
+                    <strong>{participant?.ageRange || "—"}</strong>
+                  </div>
 
-                <div>
-                  <span>מגדר</span>
-                  <strong>{participant?.gender || "—"}</strong>
-                </div>
+                  <div>
+                    <span>מגדר</span>
+                    <strong>{participant?.gender || "—"}</strong>
+                  </div>
 
-                <div>
-                  <span>מקצוע</span>
-                  <strong>{participant?.profession || "—"}</strong>
-                </div>
+                  <div>
+                    <span>מקצוע</span>
+                    <strong>{participant?.profession || "—"}</strong>
+                  </div>
 
-                <div>
-                  <span>שנות ניסיון</span>
-                  <strong>{participant?.yearsOfExperience ?? "—"}</strong>
-                </div>
+                  <div>
+                    <span>שנות ניסיון</span>
+                    <strong>{participant?.yearsOfExperience ?? "—"}</strong>
+                  </div>
 
-                <div>
-                  <span>השכלה</span>
-                  <strong>{participant?.education || "—"}</strong>
+                  <div>
+                    <span>השכלה</span>
+                    <strong>{participant?.education || "—"}</strong>
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            )}
+
+            {/* AI simulation information */}
+
+            {isAIConversation && (
+              <section className="details-card">
+                <h2>סימולציית מטפל AI</h2>
+
+                <p>
+                  שיחה זו נוצרה באמצעות סימולציה בין מטפל המבוסס על בינה
+                  מלאכותית לבין מטופל מדומה.
+                </p>
+
+                <p>השיחה אינה מייצגת משתתף אנושי במחקר.</p>
+              </section>
+            )}
 
             {/* Conversation information */}
 
@@ -185,6 +302,22 @@ export default function ConversationDetailsPage() {
                 <div>
                   <span>מזהה שיחה</span>
                   <strong dir="ltr">{conversation._id}</strong>
+                </div>
+
+                <div>
+                  <span>סוג שיחה</span>
+                  <strong>
+                    {getConversationTypeLabel(conversation.conversationType)}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>סוג נתונים</span>
+                  <strong>
+                    {conversation.isTest === false
+                      ? "נתוני מחקר"
+                      : "נתוני בדיקה"}
+                  </strong>
                 </div>
 
                 <div>
@@ -213,14 +346,43 @@ export default function ConversationDetailsPage() {
                 </div>
 
                 <div>
-                  <span>מודל AI</span>
-                  <strong>{conversation.model}</strong>
+                  <span>מספר הודעות המטפל</span>
+                  <strong>
+                    {
+                      messages.filter((message) => message.role === "user")
+                        .length
+                    }
+                  </strong>
                 </div>
 
                 <div>
-                  <span>גרסת Prompt</span>
-                  <strong>{conversation.promptVersion}</strong>
+                  <span>מספר תשובות המטופל</span>
+                  <strong>
+                    {
+                      messages.filter((message) => message.role === "assistant")
+                        .length
+                    }
+                  </strong>
                 </div>
+
+                <div>
+                  <span>מודל AI</span>
+                  <strong>{conversation.model || "—"}</strong>
+                </div>
+
+                <div>
+                  <span>גרסת Prompt המטופל</span>
+                  <strong>{conversation.patientPromptVersion || "—"}</strong>
+                </div>
+
+                {isAIConversation && (
+                  <div>
+                    <span>גרסת Prompt המטפל</span>
+                    <strong>
+                      {conversation.therapistPromptVersion || "—"}
+                    </strong>
+                  </div>
+                )}
               </div>
             </section>
 
@@ -235,16 +397,85 @@ export default function ConversationDetailsPage() {
 
                   <p>{scenario.description}</p>
 
-                  <h3>הנחיות למשתתף</h3>
+                  <h3>הנחיות לתשאול</h3>
 
                   <p>{scenario.instructions}</p>
 
-                  <small>גרסת תרחיש: {scenario.version}</small>
+                  <small>
+                    גרסת תרחיש:{" "}
+                    {conversation.scenarioVersion ?? scenario.version ?? "—"}
+                  </small>
                 </>
               ) : (
                 <p>פרטי התרחיש אינם זמינים.</p>
               )}
             </section>
+
+            {/* Linked research conversations */}
+
+            {(isHumanConversation || isAIConversation) && (
+              <section className="details-card">
+                <h2>השוואת שיחות המחקר</h2>
+
+                {workflowError && (
+                  <p className="details-error" role="alert">
+                    {workflowError}
+                  </p>
+                )}
+
+                {workflow && (
+                  <div className="details-grid">
+                    <div>
+                      <span>סטטוס התהליך</span>
+                      <strong>
+                        {getWorkflowLabel(workflow.workflowStatus)}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>סבבי סימולציה</span>
+                      <strong>
+                        {workflow.completedTurns} מתוך {workflow.targetTurns}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+
+                {isHumanConversation && aiConversationId && (
+                  <button
+                    className="details-analysis-button"
+                    onClick={() =>
+                      navigate(`/admin/conversations/${aiConversationId}`)
+                    }
+                  >
+                    צפייה בשיחת מטפל AI
+                  </button>
+                )}
+
+                {isAIConversation && humanConversationId && (
+                  <button
+                    className="details-analysis-button"
+                    onClick={() =>
+                      navigate(`/admin/conversations/${humanConversationId}`)
+                    }
+                  >
+                    צפייה בשיחת המטפל האנושי
+                  </button>
+                )}
+
+                {isHumanConversation && !aiConversationId && !workflowError && (
+                  <p>
+                    {conversation.status === "completed"
+                      ? "טרם נוצרה סימולציית AI. ניתן להפעיל אותה מממשק המנהל."
+                      : "יש להשלים את השיחה לפני הפעלת הסימולציה."}
+                  </p>
+                )}
+
+                {isAIConversation && !humanConversationId && (
+                  <p>לא משויכת לשיחה זו שיחת מטפל אנושי.</p>
+                )}
+              </section>
+            )}
 
             {/* Complete conversation */}
 
@@ -262,9 +493,7 @@ export default function ConversationDetailsPage() {
                     className={`details-message ${message.role}`}
                   >
                     <div className="details-message-header">
-                      <strong>
-                        {message.role === "user" ? "המטפל" : "AI BOT"}
-                      </strong>
+                      <strong>{getSpeakerLabel(message.role)}</strong>
 
                       <span>הודעה {message.sequence}</span>
                     </div>
@@ -277,16 +506,20 @@ export default function ConversationDetailsPage() {
               </div>
             </section>
 
-            {/* Bias analysis navigation */}
+            {/* Comparative bias analysis navigation */}
 
-            {conversation.status === "completed" && (
-              <button
-                className="details-analysis-button"
-                onClick={() => navigate(`/admin/analyses/${conversationId}`)}
-              >
-                מעבר לניתוח ההטיות
-              </button>
-            )}
+            {workflow?.workflowStatus === "completed" &&
+              workflow?.analysisId &&
+              humanConversationId && (
+                <button
+                  className="details-analysis-button"
+                  onClick={() =>
+                    navigate(`/admin/analyses/${humanConversationId}`)
+                  }
+                >
+                  מעבר לתוצאות ההשוואה וניתוח ההטיות
+                </button>
+              )}
           </>
         )}
       </section>

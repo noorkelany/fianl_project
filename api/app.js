@@ -7,13 +7,6 @@ require("dotenv").config();
  */
 const { connectDB } = require("./config/db");
 
-/**
- * Imports the AI router responsible for handling
- * professional interactions between therapists
- * and the AI BOT.
- */
-const aiRouter = require("./routers/ai.route");
-
 const participantRouter = require("./routers/participant.route");
 
 const scenarioRouter = require("./routers/scenario.route");
@@ -49,7 +42,6 @@ app.use("/api", async (req, res, next) => {
  * Registers the application routers under
  * their corresponding API base paths.
  */
-app.use("/api/ai", aiRouter);
 app.use("/api/participants", participantRouter);
 app.use("/api/scenarios", scenarioRouter);
 app.use("/api/conversations", conversationRouter);
@@ -58,7 +50,7 @@ app.use("/api/admin", adminRouter);
 // Test endpoint to verify that the server is running
 app.get("/", (req, res) => {
   res.json({
-    message: "AI Therapy Support API is running",
+    message: "AI Therapy Simulation API is running",
   });
 });
 

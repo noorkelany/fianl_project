@@ -5,7 +5,7 @@
  * conversations, and bias analysis results.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import useAuth from "../../context/useAuth";
 
@@ -14,10 +14,11 @@ import {
   getParticipants,
   getConversations,
   getAnalyses,
+  getWorkflowStatus,
+  advanceWorkflow,
   exportJSON,
   exportCSV,
 } from "../../services/adminService";
-
 import "../../styles/AdminDashboardPage.css";
 
 export default function AdminDashboardPage() {
@@ -33,10 +34,17 @@ export default function AdminDashboardPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
+  const [typeFilter, setTypeFilter] = useState("all");
+
+  const [runningWorkflowId, setRunningWorkflowId] = useState(null);
+  const [workflowProgress, setWorkflowProgress] = useState(null);
+  const [workflowError, setWorkflowError] = useState("");
+  const workflowRunningRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [exporting, setExporting] = useState(false);
+  const [includeTestData, setIncludeTestData] = useState(false);
   const [exportError, setExportError] = useState("");
   /**
    * Loads all research dashboard data.
@@ -136,6 +144,32 @@ export default function AdminDashboardPage() {
   }
 
   /**
+   * Translates conversation type.
+   */
+  function getConversationTypeLabel(type) {
+    const labels = {
+      human_to_ai: "מטפל אנושי מול מטופל AI",
+      ai_to_ai: "מטפל AI מול מטופל AI",
+    };
+
+    return labels[type] || "לא ידוע";
+  }
+
+  /**
+   * Translates research workflow status.
+   */
+  function getWorkflowLabel(status) {
+    const labels = {
+      pending: "ממתין להפעלה",
+      simulating: "סימולציה בתהליך",
+      analyzing: "ניתוח בתהליך",
+      completed: "הושלם",
+      failed: "נכשל",
+    };
+
+    return labels[status] || "לא ידוע";
+  }
+  /**
    * Translates analysis review status.
    */
   function getReviewLabel(status) {
@@ -180,7 +214,10 @@ export default function AdminDashboardPage() {
     const matchesStatus =
       statusFilter === "all" || conversation.status === statusFilter;
 
-    return matchesSearch && matchesStatus;
+    const matchesType =
+      typeFilter === "all" || conversation.conversationType === typeFilter;
+
+    return matchesSearch && matchesStatus && matchesType;
   });
 
   /**
@@ -202,13 +239,78 @@ export default function AdminDashboardPage() {
       .includes(query);
   });
 
-  /**
-   * Changes the displayed dashboard section.
-   */
   function changeTab(tab) {
     setActiveTab(tab);
     setSearch("");
     setStatusFilter("all");
+    setTypeFilter("all");
+  }
+  /**
+   * Runs the simulation and comparative analysis sequentially.
+   *
+   * @param {string} conversationId - Human conversation ID.
+   */
+  async function handleRunWorkflow(conversationId) {
+    if (workflowRunningRef.current) return;
+
+    workflowRunningRef.current = true;
+
+    setRunningWorkflowId(conversationId);
+    setWorkflowProgress(null);
+    setWorkflowError("");
+
+    try {
+      // Retrieve the current workflow status.
+      let workflow = await getWorkflowStatus(conversationId, token);
+
+      setWorkflowProgress(workflow);
+
+      // Limit the number of workflow requests.
+      const maxSteps = 25;
+      let steps = 0;
+
+      // Execute each workflow step sequentially.
+      while (workflow.workflowStatus !== "completed" && steps < maxSteps) {
+        workflow = await advanceWorkflow(conversationId, token);
+
+        setWorkflowProgress(workflow);
+        steps++;
+
+        if (workflow.workflowStatus === "failed") {
+          throw new Error("Research workflow failed");
+        }
+      }
+
+      // Verify that the workflow completed successfully.
+      if (workflow.workflowStatus !== "completed") {
+        throw new Error("Workflow did not complete");
+      }
+
+      // Refresh dashboard data.
+      const [statisticsData, conversationsData, analysesData] =
+        await Promise.all([
+          getStatistics(token),
+          getConversations(token),
+          getAnalyses(token),
+        ]);
+
+      setStatistics(statisticsData);
+      setConversations(conversationsData);
+      setAnalyses(analysesData);
+    } catch (error) {
+      if (error.response?.status === 401) {
+        logout();
+        navigate("/admin/login", { replace: true });
+        return;
+      }
+
+      setWorkflowError(
+        "אירעה שגיאה במהלך הסימולציה או עדכון התוצאות. ניתן לנסות להמשיך את התהליך.",
+      );
+    } finally {
+      workflowRunningRef.current = false;
+      setRunningWorkflowId(null);
+    }
   }
   /**
    * Downloads research data in the selected format.
@@ -221,8 +323,9 @@ export default function AdminDashboardPage() {
 
     try {
       const blob =
-        format === "json" ? await exportJSON(token) : await exportCSV(token);
-
+        format === "json"
+          ? await exportJSON(token, includeTestData)
+          : await exportCSV(token, includeTestData);
       const url = URL.createObjectURL(blob);
 
       const link = document.createElement("a");
@@ -230,7 +333,11 @@ export default function AdminDashboardPage() {
       const date = new Date().toISOString().slice(0, 10);
 
       link.href = url;
-      link.download = `research-data-${date}.${format}`;
+      const filePrefix = includeTestData
+        ? "research-data-with-tests"
+        : "research-data";
+
+      link.download = `${filePrefix}-${date}.${format}`;
 
       document.body.appendChild(link);
 
@@ -285,7 +392,7 @@ export default function AdminDashboardPage() {
 
             <section className="dashboard-statistics">
               <article className="stat-card">
-                <h3>משתתפים</h3>
+                <h3>משתתפים במחקר החדש</h3>
                 <strong>{statistics.participants.total}</strong>
               </article>
 
@@ -295,8 +402,23 @@ export default function AdminDashboardPage() {
               </article>
 
               <article className="stat-card">
-                <h3>שיחות שהושלמו</h3>
-                <strong>{statistics.conversations.completed}</strong>
+                <h3>שיחות מטפלים אנושיים</h3>
+                <strong>{statistics.conversations.human}</strong>
+              </article>
+
+              <article className="stat-card">
+                <h3>סימולציות מטפלי AI</h3>
+                <strong>{statistics.conversations.ai}</strong>
+              </article>
+
+              <article className="stat-card">
+                <h3>שיחות אנושיות שהושלמו</h3>
+                <strong>{statistics.conversations.completedHuman}</strong>
+              </article>
+
+              <article className="stat-card">
+                <h3>סימולציות AI שהושלמו</h3>
+                <strong>{statistics.conversations.completedAI}</strong>
               </article>
 
               <article className="stat-card">
@@ -305,22 +427,55 @@ export default function AdminDashboardPage() {
               </article>
 
               <article className="stat-card">
-                <h3>ניתוחי הטיות</h3>
+                <h3>ניתוחים השוואתיים</h3>
                 <strong>{statistics.analyses.total}</strong>
               </article>
 
               <article className="stat-card">
-                <h3>ניתוחים הממתינים לבדיקה</h3>
+                <h3>ניתוחים הממתינים לבדיקה אנושית</h3>
                 <strong>{statistics.analyses.pendingReviews}</strong>
+              </article>
+
+              <article className="stat-card">
+                <h3>שיחות בדיקה</h3>
+                <strong>{statistics.conversations.test}</strong>
+              </article>
+
+              <article className="stat-card">
+                <h3>שיחות מחקר</h3>
+                <strong>{statistics.conversations.research}</strong>
+              </article>
+
+              <article className="stat-card">
+                <h3>שיחות שננטשו</h3>
+                <strong>{statistics.conversations.abandoned}</strong>
               </article>
             </section>
             {/* Research data export */}
-
             <section className="dashboard-export">
               <div>
                 <h2>ייצוא נתוני המחקר</h2>
 
-                <p>הורדת כלל נתוני המחקר לצורך ניתוח ועיבוד.</p>
+                <p>הורדת נתוני המחקר לצורך ניתוח ועיבוד.</p>
+
+                <label className="export-test-option">
+                  <input
+                    type="checkbox"
+                    checked={includeTestData}
+                    disabled={exporting}
+                    onChange={(event) =>
+                      setIncludeTestData(event.target.checked)
+                    }
+                  />
+
+                  <span>כלול נתוני בדיקה</span>
+                </label>
+
+                {includeTestData && (
+                  <p className="export-test-warning">
+                    הקובץ המיוצא יכלול גם נתוני בדיקה.
+                  </p>
+                )}
               </div>
 
               <div className="dashboard-export-buttons">
@@ -376,7 +531,47 @@ export default function AdminDashboardPage() {
             {activeTab === "conversations" && (
               <section className="dashboard-panel">
                 <h2>שיחות המחקר</h2>
+                {runningWorkflowId !== null && (
+                  <div className="dashboard-notice" role="status">
+                    <strong>תהליך המחקר מתבצע...</strong>
 
+                    {workflowProgress && (
+                      <>
+                        <p>
+                          סטטוס:{" "}
+                          {getWorkflowLabel(workflowProgress.workflowStatus)}
+                        </p>
+
+                        <p>
+                          סבבי סימולציה: {workflowProgress.completedTurns}
+                          {" מתוך "}
+                          {workflowProgress.targetTurns}
+                        </p>
+
+                        <progress
+                          value={workflowProgress.completedTurns}
+                          max={workflowProgress.targetTurns || 1}
+                        />
+                      </>
+                    )}
+
+                    <p>אין לסגור את הדף עד לסיום התהליך.</p>
+                  </div>
+                )}
+
+                {workflowError && (
+                  <p className="dashboard-error" role="alert">
+                    {workflowError}
+                  </p>
+                )}
+
+                {runningWorkflowId === null &&
+                  !workflowError &&
+                  workflowProgress?.workflowStatus === "completed" && (
+                    <p className="dashboard-notice" role="status">
+                      הסימולציה והניתוח ההשוואתי הושלמו בהצלחה.
+                    </p>
+                  )}
                 <div className="dashboard-filters">
                   <input
                     type="search"
@@ -385,7 +580,6 @@ export default function AdminDashboardPage() {
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                   />
-
                   <select
                     aria-label="סינון לפי סטטוס"
                     value={statusFilter}
@@ -396,6 +590,16 @@ export default function AdminDashboardPage() {
                     <option value="completed">הושלמו</option>
                     <option value="abandoned">ננטשו</option>
                   </select>
+
+                  <select
+                    aria-label="סינון לפי סוג שיחה"
+                    value={typeFilter}
+                    onChange={(event) => setTypeFilter(event.target.value)}
+                  >
+                    <option value="all">כל סוגי השיחות</option>
+                    <option value="human_to_ai">מטפל אנושי</option>
+                    <option value="ai_to_ai">מטפל AI</option>
+                  </select>
                 </div>
 
                 <div className="dashboard-table-wrapper">
@@ -403,7 +607,7 @@ export default function AdminDashboardPage() {
                     <thead>
                       <tr>
                         <th>קוד משתתף</th>
-                        <th>תרחיש</th>
+                        <th>סוג שיחה</th> <th>תרחיש</th>
                         <th>סטטוס</th>
                         <th>משך השיחה</th>
                         <th>תאריך התחלה</th>
@@ -423,6 +627,11 @@ export default function AdminDashboardPage() {
                                 "—"}
                             </td>
 
+                            <td>
+                              {getConversationTypeLabel(
+                                conversation.conversationType,
+                              )}
+                            </td>
                             <td>{conversation.scenarioId?.title || "—"}</td>
 
                             <td>
@@ -438,11 +647,19 @@ export default function AdminDashboardPage() {
                             <td>{formatDate(conversation.startedAt)}</td>
 
                             <td>
-                              {analysis
-                                ? "קיים"
-                                : conversation.status === "completed"
-                                  ? "טרם זמין"
-                                  : "לא זמין"}
+                              {conversation.conversationType === "ai_to_ai"
+                                ? "חלק מההשוואה"
+                                : analysis
+                                  ? "ניתוח הושלם"
+                                  : conversation.status === "completed"
+                                    ? getWorkflowLabel(
+                                        runningWorkflowId ===
+                                          conversation._id && workflowProgress
+                                          ? workflowProgress.workflowStatus
+                                          : conversation.workflowStatus ||
+                                              "pending",
+                                      )
+                                    : "לא זמין"}
                             </td>
 
                             <td>
@@ -457,17 +674,32 @@ export default function AdminDashboardPage() {
                                   צפייה בשיחה
                                 </button>
 
-                                {conversation.status === "completed" && (
-                                  <button
-                                    onClick={() =>
-                                      navigate(
-                                        `/admin/analyses/${conversation._id}`,
-                                      )
-                                    }
-                                  >
-                                    ניתוח הטיות
-                                  </button>
-                                )}
+                                {conversation.conversationType ===
+                                  "human_to_ai" &&
+                                  conversation.status === "completed" &&
+                                  (analysis ? (
+                                    <button
+                                      disabled={runningWorkflowId !== null}
+                                      onClick={() =>
+                                        navigate(
+                                          `/admin/analyses/${conversation._id}`,
+                                        )
+                                      }
+                                    >
+                                      צפייה בתוצאות ההשוואה
+                                    </button>
+                                  ) : (
+                                    <button
+                                      disabled={runningWorkflowId !== null}
+                                      onClick={() =>
+                                        handleRunWorkflow(conversation._id)
+                                      }
+                                    >
+                                      {runningWorkflowId === conversation._id
+                                        ? "התהליך מתבצע..."
+                                        : "הפעלת סימולציה וניתוח"}
+                                    </button>
+                                  ))}
                               </div>
                             </td>
                           </tr>

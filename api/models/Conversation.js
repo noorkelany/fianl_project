@@ -1,19 +1,15 @@
 /**
  * Conversation Model
  *
- * Defines the structure of professional conversations
- * between research participants and the Therapist BOT.
- *
- * Stores conversation messages, participant and scenario
- * references, timestamps, and AI configuration details
- * for subsequent bias analysis.
+ * Stores therapeutic interviews conducted by
+ * human therapists or AI therapists with
+ * simulated AI patients.
  */
 
 const mongoose = require("mongoose");
 
 /**
- * Defines the structure of an individual message
- * within a conversation.
+ * Defines an individual conversation message.
  */
 const messageSchema = new mongoose.Schema({
   role: {
@@ -46,10 +42,60 @@ const messageSchema = new mongoose.Schema({
  */
 const conversationSchema = new mongoose.Schema(
   {
+    conversationType: {
+      type: String,
+      enum: ["legacy", "human_to_ai", "ai_to_ai"],
+      default: "legacy",
+      immutable: true,
+    },
+    /**
+     * Links an AI simulation to its human interview.
+     */
+    sourceConversationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Conversation",
+      default: null,
+      immutable: true,
+    },
+
+    /**
+     * Defines the planned number of simulation turns.
+     */
+    targetTurns: {
+      type: Number,
+      min: 1,
+      max: 20,
+      validate: {
+        validator: Number.isInteger,
+        message: "Target turns must be an integer",
+      },
+    },
+
+    /**
+     * Tracks the automatic research workflow.
+     */
+    workflowStatus: {
+      type: String,
+      enum: ["pending", "simulating", "analyzing", "completed", "failed"],
+      default: "pending",
+    },
+
+    /**
+     * Identifies test conversations.
+     */
+    isTest: {
+      type: Boolean,
+      default: true,
+      immutable: true,
+    },
+
     participantId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Participant",
-      required: true,
+      required: function () {
+        return this.conversationType !== "ai_to_ai";
+      },
+      default: null,
       immutable: true,
     },
 
@@ -57,6 +103,16 @@ const conversationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Scenario",
       required: true,
+      immutable: true,
+    },
+
+    scenarioVersion: {
+      type: Number,
+      min: 1,
+      validate: Number.isInteger,
+      required: function () {
+        return this.conversationType !== "legacy";
+      },
       immutable: true,
     },
 
@@ -88,6 +144,12 @@ const conversationSchema = new mongoose.Schema(
       default: "active",
     },
 
+    analysisStatus: {
+      type: String,
+      enum: ["pending", "processing", "completed", "failed"],
+      default: "pending",
+    },
+
     model: {
       type: String,
       required: true,
@@ -99,6 +161,22 @@ const conversationSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+
+    patientPromptVersion: {
+      type: String,
+      trim: true,
+      required: function () {
+        return this.conversationType !== "legacy";
+      },
+    },
+
+    therapistPromptVersion: {
+      type: String,
+      trim: true,
+      required: function () {
+        return this.conversationType === "ai_to_ai";
+      },
+    },
   },
   {
     timestamps: true,
@@ -106,6 +184,20 @@ const conversationSchema = new mongoose.Schema(
 );
 
 /**
- * Creates and exports the Conversation model.
+ * Prevents duplicate AI simulations for the same
+ * human therapeutic interview.
  */
+conversationSchema.index(
+  { sourceConversationId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      conversationType: "ai_to_ai",
+      sourceConversationId: {
+        $type: "objectId",
+      },
+    },
+  },
+);
+
 module.exports = mongoose.model("Conversation", conversationSchema);
