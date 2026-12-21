@@ -15,6 +15,19 @@ const patientBotService = require("./patientBotService");
 const PATIENT_PROMPT_VERSION = "1.0";
 
 /**
+ * Returns the minimum required interview duration in seconds.
+ */
+function getMinimumDuration() {
+  const duration = Number(process.env.MIN_CONVERSATION_DURATION_SECONDS ?? 900);
+
+  if (!Number.isSafeInteger(duration) || duration <= 0) {
+    throw new Error("Invalid minimum conversation duration");
+  }
+
+  return duration;
+}
+
+/**
  * Creates a new human-to-AI therapeutic interview.
  */
 async function startConversation(participantId, scenarioId) {
@@ -230,6 +243,11 @@ async function endConversation(conversationId) {
     Math.floor((endedAt.getTime() - conversation.startedAt.getTime()) / 1000),
   );
 
+  // Prevent completing the interview before the minimum duration.
+  if (duration < getMinimumDuration()) {
+    throw new Error("Minimum conversation duration not reached");
+  }
+
   const completedConversation = await Conversation.findOneAndUpdate(
     {
       _id: conversation._id,
@@ -269,4 +287,5 @@ module.exports = {
   getConversationById,
   sendMessage,
   endConversation,
+  getMinimumDuration,
 };

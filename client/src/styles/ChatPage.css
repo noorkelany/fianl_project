@@ -299,3 +299,38 @@
     padding: 10px 15px;
   }
 }
+/* Minimum interview duration timer */
+
+.chat-timer {
+  margin: 20px 20px 0;
+  padding: 18px;
+  background-color: #f4f7f6;
+  border: 1px solid #dce5e3;
+  border-radius: 12px;
+  text-align: center;
+  color: #263c40;
+}
+
+.chat-timer p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.chat-timer-value {
+  display: block;
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  color: #26756e;
+  margin-bottom: 8px;
+}
+
+.chat-timer small {
+  font-size: 13px;
+  color: #748783;
+}
+
+.chat-timer-completed {
+  background-color: #e7f4ed;
+  border-color: #86c9a1;
+}

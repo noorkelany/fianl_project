@@ -31,6 +31,10 @@ export default function ChatPage() {
   const [ending, setEnding] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [error, setError] = useState("");
+  const [remainingSeconds, setRemainingSeconds] = useState(null);
+  const [timerDeadline, setTimerDeadline] = useState(null);
+
+  const canEndConversation = remainingSeconds === 0;
 
   const messagesEndRef = useRef(null);
   const operationRef = useRef(false);
@@ -67,6 +71,19 @@ export default function ChatPage() {
 
         setMessages(conversation.messages);
         setScenario(scenarioData);
+        // Calculate the remaining time using the server clock.
+        const startedAt = new Date(conversation.startedAt).getTime();
+        const serverTime = new Date(conversation.serverTime).getTime();
+
+        const minimumDuration = conversation.minimumDurationSeconds * 1000;
+
+        const remainingTime = Math.max(
+          0,
+          startedAt + minimumDuration - serverTime,
+        );
+
+        setTimerDeadline(Date.now() + remainingTime);
+        setRemainingSeconds(Math.ceil(remainingTime / 1000));
       } catch (error) {
         if (cancelled) return;
 
@@ -100,6 +117,42 @@ export default function ChatPage() {
     });
   }, [messages, sending]);
 
+  /**
+   * Updates the remaining interview time every second.
+   */
+  useEffect(() => {
+    if (timerDeadline === null || completed) {
+      return;
+    }
+
+    function updateTimer() {
+      const remaining = Math.max(
+        0,
+        Math.ceil((timerDeadline - Date.now()) / 1000),
+      );
+
+      setRemainingSeconds(remaining);
+    }
+
+    updateTimer();
+
+    const interval = setInterval(updateTimer, 1000);
+
+    return () => clearInterval(interval);
+  }, [timerDeadline, completed]);
+
+  /**
+   * Formats seconds as MM:SS.
+   */
+  function formatTimer(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+
+    return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(
+      2,
+      "0",
+    )}`;
+  }
   /**
    * Sends a therapist message to the backend
    * and updates the conversation history.
@@ -153,6 +206,16 @@ export default function ChatPage() {
       return;
     }
 
+    if (!canEndConversation) {
+      window.alert("ניתן לסיים את השיחה לאחר 15 דקות לפחות.");
+      return;
+    }
+
+    if (messages.length === 0) {
+      window.alert("יש לשלוח לפחות הודעה אחת.");
+      return;
+    }
+
     const confirmed = window.confirm("האם אתם בטוחים שברצונכם לסיים את השיחה?");
 
     if (!confirmed) return;
@@ -167,6 +230,13 @@ export default function ChatPage() {
       setCompleted(true);
       navigate("/completion", { replace: true });
     } catch (error) {
+      if (
+        error.response?.data?.error ===
+        "Minimum conversation duration not reached"
+      ) {
+        setError("טרם חלף משך התשאול המינימלי.");
+        return;
+      }
       if (error.response?.status === 401) {
         setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
         return;
@@ -204,6 +274,25 @@ export default function ChatPage() {
           <p>שלב 4 מתוך 4 – תשאול טיפולי</p>
         </header>
 
+        {remainingSeconds !== null && (
+          <section
+            className={`chat-timer ${
+              canEndConversation ? "chat-timer-completed" : ""
+            }`}
+          >
+            <p>
+              {canEndConversation
+                ? "משך התשאול המומלץ הושג"
+                : "הזמן שנותר למשך התשאול המומלץ"}
+            </p>
+
+            <strong className="chat-timer-value" dir="ltr">
+              {formatTimer(remainingSeconds)}
+            </strong>
+
+            <small>ניתן לסיים את השיחה בכל עת או להמשיך בתשאול.</small>
+          </section>
+        )}
         {/* Research scenario */}
 
         {scenario && (

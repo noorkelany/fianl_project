@@ -34,6 +34,7 @@ function handleError(error, res) {
     ["Invalid AI response", 502],
     ["Conversation scenario has changed", 409],
     ["Conversation prompt has changed", 409],
+    ["Minimum conversation duration not reached", 409],
   ]);
 
   const status = errorStatuses.get(error.message);
@@ -117,9 +118,17 @@ router.get(
   "/:conversationId",
   verifyConversationOwnership,
   async (req, res) => {
-    return res.status(200).json({
-      conversation: req.conversation,
-    });
+    try {
+      return res.status(200).json({
+        conversation: {
+          ...req.conversation.toObject(),
+          minimumDurationSeconds: conversationService.getMinimumDuration(),
+          serverTime: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      return handleError(error, res);
+    }
   },
 );
 
