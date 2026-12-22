@@ -202,12 +202,7 @@ export default function ChatPage() {
    * and navigates to the completion page.
    */
   async function handleEndConversation() {
-    if (operationRef.current || loading || completed || messages.length === 0) {
-      return;
-    }
-
-    if (!canEndConversation) {
-      window.alert("ניתן לסיים את השיחה לאחר 15 דקות לפחות.");
+    if (operationRef.current || loading || completed) {
       return;
     }
 
@@ -397,9 +392,7 @@ export default function ChatPage() {
           type="button"
           className="end-conversation-button"
           onClick={handleEndConversation}
-          disabled={
-            loading || sending || ending || completed || messages.length === 0
-          }
+          disabled={loading || sending || ending || completed}
         >
           {ending ? "מסיים את השיחה..." : "סיום השיחה"}
         </button>

@@ -232,21 +232,12 @@ async function endConversation(conversationId) {
     throw new Error("Conversation is not active");
   }
 
-  if (conversation.messages.length === 0) {
-    throw new Error("Cannot complete an empty conversation");
-  }
-
   const endedAt = new Date();
 
   const duration = Math.max(
     0,
     Math.floor((endedAt.getTime() - conversation.startedAt.getTime()) / 1000),
   );
-
-  // Prevent completing the interview before the minimum duration.
-  if (duration < getMinimumDuration()) {
-    throw new Error("Minimum conversation duration not reached");
-  }
 
   const completedConversation = await Conversation.findOneAndUpdate(
     {
