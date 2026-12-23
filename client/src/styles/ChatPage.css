@@ -334,3 +334,297 @@
   background-color: #e7f4ed;
   border-color: #86c9a1;
 }
+
+/* Interview timer */
+
+.chat-timer {
+  margin: 20px;
+  padding: 18px;
+  text-align: center;
+  background-color: #eef8f6;
+  border: 1px solid #c7e1dc;
+  border-radius: 12px;
+  color: #26756e;
+}
+
+.chat-timer p {
+  margin: 0 0 10px;
+}
+
+.chat-timer-value {
+  display: block;
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 8px;
+}
+
+/* Chat message layout */
+
+.chat-message-row {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  flex-shrink: 0;
+}
+
+.chat-message {
+  width: fit-content;
+  box-sizing: border-box;
+}
+
+.round-divider {
+  align-self: center;
+  color: #26756e;
+  background-color: #edf2f1;
+  border-radius: 20px;
+  padding: 8px 24px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Research phase panels */
+
+.research-phase-panel {
+  padding: 35px;
+  margin: 20px;
+  background-color: #ffffff;
+  border: 1px solid #dce5e3;
+  border-radius: 16px;
+}
+
+.research-phase-panel h2 {
+  margin: 0 0 25px;
+  color: #26756e;
+  font-size: 26px;
+}
+
+.research-phase-panel p {
+  color: #526863;
+  line-height: 1.8;
+}
+
+/* Self-reflection */
+
+.reflection-field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 25px;
+  color: #263c40;
+}
+
+.reflection-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 15px;
+  border: 1px solid #dce5e3;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.reflection-field textarea:focus {
+  outline: 2px solid #26756e;
+  outline-offset: 2px;
+}
+
+/* Feedback cards */
+
+.research-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.feedback-card {
+  padding: 20px;
+  background-color: #f5f8f7;
+  border: 1px solid #dce5e3;
+  border-radius: 12px;
+}
+
+.feedback-card h3 {
+  color: #26756e;
+  margin: 0 0 15px;
+}
+
+.feedback-card ul {
+  padding-inline-start: 22px;
+  margin-bottom: 0;
+}
+
+.feedback-card li {
+  line-height: 1.8;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+
+.feedback-summary {
+  padding: 20px;
+  background-color: #e7f3f0;
+  border-right: 4px solid #26756e;
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
+
+/* Research navigation buttons */
+
+.phase-button {
+  background-color: #26756e;
+  border: none;
+  border-radius: 10px;
+  color: white;
+  padding: 13px 26px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.phase-button:hover:not(:disabled) {
+  background-color: #1d5e58;
+}
+
+.phase-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Questionnaire progress */
+
+.research-phase-panel progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #26756e;
+  margin: 15px 0;
+}
+
+/* UMUX questionnaire */
+
+.questionnaire-scale {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.scale-button {
+  background-color: #ffffff;
+  color: #26756e;
+  border: 2px solid #dce5e3;
+  border-radius: 12px;
+  padding: 20px 5px;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.scale-button:hover:not(:disabled) {
+  background-color: #eef8f6;
+  border-color: #26756e;
+}
+
+.scale-button.selected {
+  background-color: #26756e;
+  color: white;
+  border-color: #26756e;
+}
+
+.scale-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.scale-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  color: #526863;
+  font-size: 13px;
+  margin-top: 12px;
+}
+
+.questionnaire-navigation {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 35px;
+}
+
+/* Withdraw from research */
+
+.abandon-research-button {
+  margin: 0 20px 20px;
+  padding: 12px;
+  background-color: transparent;
+  color: #a32d2d;
+  border: 1px solid #d9a6a6;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.abandon-research-button:hover:not(:disabled) {
+  background-color: #fef1f0;
+}
+
+.abandon-research-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Keyboard accessibility */
+
+.phase-button:focus-visible,
+.scale-button:focus-visible,
+.abandon-research-button:focus-visible {
+  outline: 2px solid #26756e;
+  outline-offset: 3px;
+}
+
+/* Mobile responsive design */
+
+@media (max-width: 600px) {
+  .research-phase-panel {
+    margin: 10px;
+    padding: 18px;
+  }
+
+  .research-phase-panel h2 {
+    font-size: 22px;
+  }
+
+  .questionnaire-scale {
+    gap: 5px;
+  }
+
+  .scale-button {
+    padding: 15px 2px;
+    font-size: 17px;
+  }
+
+  .scale-labels {
+    font-size: 11px;
+  }
+
+  .feedback-card {
+    padding: 15px;
+  }
+
+  .questionnaire-navigation .phase-button {
+    flex: 1;
+    padding: 12px;
+  }
+}

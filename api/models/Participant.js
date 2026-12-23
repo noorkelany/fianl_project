@@ -23,7 +23,14 @@ const participantSchema = new mongoose.Schema(
       immutable: true,
       default: () => randomUUID(),
     },
-
+    participantType: {
+      type: String,
+      enum: ["professional", "student"],
+      required: function () {
+        return this.isNew;
+      },
+      immutable: true,
+    },
     ageRange: {
       type: String,
       required: true,
@@ -44,8 +51,18 @@ const participantSchema = new mongoose.Schema(
 
     yearsOfExperience: {
       type: Number,
-      required: true,
+      required: function () {
+        return this.participantType !== "student";
+      },
       min: 0,
+    },
+    studyYear: {
+      type: Number,
+      required: function () {
+        return this.participantType === "student";
+      },
+      min: 1,
+      validate: Number.isInteger,
     },
 
     education: {

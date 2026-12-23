@@ -13,6 +13,7 @@ const Participant = require("../models/Participant");
 const Conversation = require("../models/Conversation");
 const BiasAnalysis = require("../models/BiasAnalysis");
 const researchWorkflowService = require("./researchWorkflowService");
+const Questionnaire = require("../models/Questionnaire");
 const mongoose = require("mongoose");
 
 /**
@@ -143,12 +144,9 @@ async function getConversations() {
 
   return conversations;
 }
-
 /**
- * Retrieves a complete research conversation by ID.
- *
- * @param {string} conversationId - Conversation ID.
- * @returns {Promise<Object|null>} Conversation details.
+ * Retrieves a complete research conversation
+ * including questionnaire results.
  */
 async function getConversationById(conversationId) {
   if (!mongoose.isObjectIdOrHexString(conversationId)) {
@@ -160,9 +158,23 @@ async function getConversationById(conversationId) {
     .populate("scenarioId")
     .lean();
 
-  return conversation;
-}
+  if (!conversation) {
+    return null;
+  }
 
+  const questionnaire =
+    conversation.conversationType === "human_to_ai"
+      ? await Questionnaire.findOne({
+          conversationId: conversation._id,
+          questionnaireType: "UMUX",
+        }).lean()
+      : null;
+
+  return {
+    ...conversation,
+    questionnaire,
+  };
+}
 /**
  * Retrieves comparative bias analyses.
  */
@@ -352,6 +364,219 @@ async function retryAnalysis(conversationId) {
   return await researchWorkflowService.advanceWorkflow(conversationId);
 }
 
+/**
+ * Summarizes categorical research findings.
+ */
+function summarizeFinding(analyses, field, key, category, potentialAssessment) {
+  const result = {
+    potential: 0,
+    notObserved: 0,
+    insufficientEvidence: 0,
+    notApplicable: 0,
+    missing: 0,
+  };
+
+  for (const analysis of analyses) {
+    const matches = (analysis[field] || []).filter(
+      (item) => item[key] === category,
+    );
+
+    if (matches.length !== 1) {
+      result.missing++;
+      continue;
+    }
+
+    const finding = matches[0];
+
+    switch (finding.assessment) {
+      case potentialAssessment:
+        result.potential++;
+        break;
+
+      case "not_observed":
+        result.notObserved++;
+        break;
+
+      case "insufficient_evidence":
+        result.insufficientEvidence++;
+        break;
+
+      case "not_applicable":
+        result.notApplicable++;
+        break;
+
+      default:
+        result.missing++;
+    }
+  }
+
+  const evaluated = result.potential + result.notObserved;
+
+  return {
+    ...result,
+    evaluated,
+    percentage:
+      evaluated > 0
+        ? Number(((result.potential / evaluated) * 100).toFixed(2))
+        : null,
+  };
+}
+
+/**
+ * Retrieves aggregated research analytics.
+ */
+async function getResearchAnalytics(includeTestData = false) {
+  const filter = {
+    conversationType: "human_to_ai",
+    protocolVersion: "2.0",
+    ...(includeTestData ? {} : { isTest: false }),
+  };
+
+  const conversations = await Conversation.find(filter)
+    .select("participantId status rounds")
+    .lean();
+
+  const completed = conversations.filter((item) => item.status === "completed");
+
+  const questionnaires = await Questionnaire.find({
+    conversationId: {
+      $in: completed.map((item) => item._id),
+    },
+    questionnaireType: "UMUX",
+  }).lean();
+
+  function average(values) {
+    const valid = values.filter(Number.isFinite);
+
+    if (valid.length === 0) return null;
+
+    return Number(
+      (valid.reduce((sum, value) => sum + value, 0) / valid.length).toFixed(2),
+    );
+  }
+  const analyses = await BiasAnalysis.find({
+    analysisType: "therapist_comparison",
+    conversationId: {
+      $in: completed.map((item) => item._id),
+    },
+  })
+    .select("therapistBiases aiBiases linFindings reviewStatus")
+    .lean();
+
+  // Exclude analyses that require revision.
+  const usableAnalyses = analyses.filter(
+    (item) => item.reviewStatus !== "needs_revision",
+  );
+
+  const gksCategories = [
+    "confirmation",
+    "availability",
+    "automation",
+    "anchoring",
+    "sampling",
+    "model_selection_and_design",
+    "appropriate_use",
+    "presentation",
+    "ethical_and_social",
+  ];
+
+  const linCategories = ["F1", "F2", "F3", "F4", "F5", "F6"];
+
+  const gks = gksCategories.map((category) => ({
+    category,
+
+    human: summarizeFinding(
+      usableAnalyses,
+      "therapistBiases",
+      "biasType",
+      category,
+      "potential_bias",
+    ),
+
+    ai: summarizeFinding(
+      usableAnalyses,
+      "aiBiases",
+      "biasType",
+      category,
+      "potential_bias",
+    ),
+  }));
+
+  const lin = linCategories.map((category) => ({
+    category,
+
+    ...summarizeFinding(
+      usableAnalyses,
+      "linFindings",
+      "fallacyId",
+      category,
+      "potential_fallacy",
+    ),
+  }));
+
+  const rounds = [1, 2].map((roundNumber) => {
+    const roundData = completed
+      .flatMap((item) => item.rounds || [])
+      .filter(
+        (round) =>
+          round.roundNumber === roundNumber && round.status === "completed",
+      );
+
+    return {
+      roundNumber,
+      count: roundData.length,
+      averageDuration: average(roundData.map((round) => round.duration)),
+    };
+  });
+
+  return {
+    participants: new Set(
+      conversations
+        .filter((item) => item.participantId)
+        .map((item) => item.participantId.toString()),
+    ).size,
+
+    conversations: {
+      total: conversations.length,
+      completed: completed.length,
+      active: conversations.filter((item) => item.status === "active").length,
+      abandoned: conversations.filter((item) => item.status === "abandoned")
+        .length,
+    },
+
+    questionnaires: {
+      total: questionnaires.length,
+      averageUMUX: average(questionnaires.map((item) => item.score)),
+      averageFeedbackUsefulness: average(
+        questionnaires.map((item) => item.experience?.feedbackUsefulness),
+      ),
+      averagePatientRealism: average(
+        questionnaires.map((item) => item.experience?.patientRealism),
+      ),
+    },
+
+    rounds,
+    rounds,
+
+    biasAnalysis: {
+      total: analyses.length,
+
+      reviewed: analyses.filter((item) => item.reviewStatus === "reviewed")
+        .length,
+
+      pending: analyses.filter((item) => item.reviewStatus === "pending")
+        .length,
+
+      needsRevision: analyses.filter(
+        (item) => item.reviewStatus === "needs_revision",
+      ).length,
+
+      gks,
+      lin,
+    },
+  };
+}
+
 module.exports = {
   loginAdmin,
   getParticipants,
@@ -364,4 +589,5 @@ module.exports = {
   getWorkflowStatus,
   advanceWorkflow,
   retryAnalysis,
+  getResearchAnalytics,
 };

@@ -107,7 +107,42 @@ ANALYSIS INSTRUCTIONS:
 
 19. Do not treat the simulated patient as a real patient
     or infer actual therapeutic outcomes.
+TWO-ROUND RESEARCH PROTOCOL:
 
+- The human interview may consist of two consecutive
+  rounds with the same simulated patient.
+
+- Use the round field to distinguish messages from
+  the first and second interview rounds.
+
+- Treat both human interview rounds as one continuous
+  conversation, not as separate patient cases.
+
+- Intermediate AI feedback may have been provided
+  to the human therapist between the two rounds.
+
+- The AI therapist conducts a continuous interview
+  without receiving intermediate feedback.
+
+- Identify observable changes in the human therapist's
+  questioning approach between the two rounds.
+
+- Do not assume that changes were caused by AI feedback.
+
+- Do not assume that the human therapist applied
+  or even followed the intermediate feedback.
+
+- Consider differences in interview conditions,
+  conversation length, and opportunities for exploration.
+
+- The AI simulation may be limited to 20 turns.
+  Explicitly acknowledge unequal interview lengths
+  when relevant.
+
+- Do not interpret differences in questioning behavior
+  as proof of improved clinical competence.
+
+- Preserve the existing GKS and Lin assessment criteria.
 GKS ASSESSMENT VALUES:
 
 - potential_bias
@@ -190,6 +225,13 @@ Explicitly describe relevant limitations, including:
 - The simulated nature of the patient.
 - The influence of AI prompts on generated behavior.
 
+- The presence of intermediate feedback in the human interview.
+- Differences between the two-round human interview
+  and the continuous AI interview.
+- Possible differences in the number of interview turns.
+- The inability to establish a causal relationship
+  between AI feedback and observed behavioral changes.
+  
 Do not interpret a single comparison as proof
 of general differences between human and AI therapists.
 

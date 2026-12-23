@@ -52,6 +52,18 @@ router.post("/", async (req, res) => {
       token,
     });
   } catch (error) {
+    const validationErrors = [
+      "Invalid participant type",
+      "Invalid years of experience",
+      "Invalid study year",
+      "Participant consent is required",
+    ];
+
+    if (validationErrors.includes(error.message)) {
+      return res.status(400).json({
+        error: error.message,
+      });
+    }
     // Handle Mongoose validation errors.
     if (error.name === "ValidationError") {
       return res.status(400).json({

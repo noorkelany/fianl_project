@@ -92,3 +92,138 @@ export async function endConversation(conversationId, token) {
 
   return response.data.conversation;
 }
+
+/**
+ * Completes the first interview round.
+ */
+export async function completeFirstRound(conversationId, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/rounds/1/complete`,
+    {},
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}
+
+/**
+ * Submits the therapist's self-reflection.
+ */
+export async function submitSelfReflection(conversationId, answers, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/self-reflection`,
+    answers,
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}
+
+/**
+ * Generates intermediate feedback.
+ */
+export async function generateIntermediateFeedback(conversationId, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/feedback/intermediate`,
+    {},
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}
+
+/**
+ * Starts the second interview round.
+ */
+export async function startSecondRound(conversationId, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/rounds/2/start`,
+    {},
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}
+
+/**
+ * Completes the second interview round.
+ */
+export async function completeSecondRound(conversationId, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/rounds/2/complete`,
+    {},
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}
+
+/**
+ * Submits the UMUX usability questionnaire.
+ */
+export async function submitPostQuestionnaire(
+  conversationId,
+  answers,
+  experience,
+  token,
+) {
+  const response = await api.post(
+    `/conversations/${conversationId}/questionnaire`,
+    { answers, experience },
+    getAuthConfig(token),
+  );
+
+  return response.data;
+}
+
+/**
+ * Generates final interview feedback.
+ */
+export async function generateFinalFeedback(conversationId, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/feedback/final`,
+    {},
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}
+
+/**
+ * Allows the participant to leave the research.
+ */
+export async function abandonConversation(conversationId, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/abandon`,
+    {},
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}
+
+/**
+ * Submits the PRE self-assessment questionnaire.
+ */
+export async function submitPreSelfAssessment(conversationId, answers, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/self-assessment/pre`,
+    { answers },
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}
+
+/**
+ * Submits the POST self-assessment questionnaire.
+ */
+export async function submitPostSelfAssessment(conversationId, answers, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/self-assessment/post`,
+    { answers },
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}

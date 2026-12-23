@@ -1,0 +1,139 @@
+.self-assessment-panel {
+  background: #ffffff;
+  padding: 32px;
+  border: 1px solid #dce7e5;
+  border-radius: 20px;
+  color: #243b40;
+}
+
+.self-assessment-panel h2 {
+  color: #24736e;
+  font-size: 26px;
+  margin: 0 0 16px;
+}
+
+.self-assessment-panel p {
+  color: #627875;
+  line-height: 1.7;
+}
+
+.self-assessment-panel progress {
+  width: 100%;
+  height: 8px;
+  border: none;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 24px 0;
+  appearance: none;
+}
+
+.self-assessment-panel progress::-webkit-progress-bar {
+  background: #e7efed;
+}
+
+.self-assessment-panel progress::-webkit-progress-value {
+  background: #24736e;
+  border-radius: 20px;
+}
+
+.self-assessment-panel progress::-moz-progress-bar {
+  background: #24736e;
+}
+
+.assessment-counter {
+  font-size: 14px;
+}
+
+.self-assessment-panel fieldset {
+  border: none;
+  padding: 0;
+  margin: 24px 0;
+  min-width: 0;
+}
+
+.self-assessment-panel legend {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+
+.assessment-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.assessment-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: #f5f8f7;
+  border: 1px solid #dce7e5;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.assessment-option:hover,
+.assessment-option.selected {
+  background: #e2f1ee;
+  border-color: #24736e;
+}
+
+.assessment-option:focus-within {
+  outline: 2px solid #24736e;
+  outline-offset: 2px;
+}
+
+.assessment-option input {
+  accent-color: #24736e;
+  width: 18px;
+  height: 18px;
+}
+
+.assessment-option strong {
+  color: #24736e;
+}
+
+.assessment-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.assessment-actions button {
+  background: #24736e;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 14px 26px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assessment-actions button:hover:not(:disabled) {
+  background: #195b56;
+}
+
+.assessment-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .self-assessment-panel {
+    padding: 20px;
+  }
+
+  .self-assessment-panel h2 {
+    font-size: 22px;
+  }
+
+  .self-assessment-panel legend {
+    font-size: 18px;
+  }
+}
