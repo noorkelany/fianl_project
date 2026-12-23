@@ -234,3 +234,22 @@ export async function exportCSV(token, includeTestData = false) {
 
   return response.data;
 }
+
+/**
+ * Retrieves aggregated research analytics.
+ *
+ * @param {string} token - Administrator access token.
+ * @param {boolean} includeTestData - Include test data.
+ * @returns {Promise<Object>} Research analytics.
+ */
+export async function getResearchAnalytics(token, includeTestData = false) {
+  const response = await api.get("/admin/analytics", {
+    ...getAuthConfig(token),
+
+    params: {
+      includeTestData,
+    },
+  });
+
+  return response.data.analytics;
+}

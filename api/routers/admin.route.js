@@ -445,5 +445,31 @@ router.get("/export/csv", adminAuth, async (req, res) => {
     });
   }
 });
+/**
+ * GET /api/admin/analytics
+ *
+ * Returns aggregated research analytics.
+ * Test data is excluded by default.
+ * Requires administrator authentication.
+ */
+router.get("/analytics", adminAuth, async (req, res) => {
+  try {
+    const includeTestData = req.query.includeTestData === "true";
+
+    const analytics = await adminService.getResearchAnalytics(includeTestData);
+
+    res.setHeader("Cache-Control", "no-store");
+
+    return res.status(200).json({
+      analytics,
+    });
+  } catch (error) {
+    console.error("Failed to retrieve analytics:", error.name);
+
+    return res.status(500).json({
+      error: "Failed to retrieve research analytics",
+    });
+  }
+});
 
 module.exports = router;

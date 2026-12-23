@@ -369,7 +369,13 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="dashboard-admin">
-          <span>שלום, {admin?.username}</span>
+          <button
+            type="button"
+            className="dashboard-analytics-button"
+            onClick={() => navigate("/admin/analytics")}
+          >
+            ניתוח תוצאות המחקר
+          </button>
 
           <button className="dashboard-logout" onClick={handleLogout}>
             התנתקות

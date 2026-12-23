@@ -444,3 +444,19 @@
   font-size: 13px;
   margin-top: 8px;
 }
+
+.dashboard-analytics-button {
+  background-color: #26756e;
+  color: white;
+  border: 1px solid #ffffff;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.dashboard-analytics-button:hover {
+  background-color: #1d5e58;
+}

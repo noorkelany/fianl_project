@@ -30,12 +30,146 @@ const messageSchema = new mongoose.Schema({
     min: 1,
     validate: Number.isInteger,
   },
+  /**
+   * Identifies the interview round of the message.
+   */
+  round: {
+    type: Number,
+    enum: [1, 2],
+  },
 
   timestamp: {
     type: Date,
     default: Date.now,
   },
 });
+
+/**
+ * Stores timing and status information for an interview round.
+ */
+const roundSchema = new mongoose.Schema(
+  {
+    roundNumber: {
+      type: Number,
+      required: true,
+      enum: [1, 2],
+    },
+
+    startedAt: {
+      type: Date,
+      default: null,
+    },
+
+    endedAt: {
+      type: Date,
+      default: null,
+    },
+
+    duration: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+
+    status: {
+      type: String,
+      enum: ["pending", "active", "completed", "abandoned"],
+      default: "pending",
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/**
+ * Stores AI-generated feedback for the human therapist.
+ */
+const feedbackSchema = new mongoose.Schema(
+  {
+    strengths: {
+      type: [String],
+      default: [],
+    },
+
+    improvements: {
+      type: [String],
+      default: [],
+    },
+
+    suggestedQuestions: {
+      type: [String],
+      default: [],
+    },
+
+    summary: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    model: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    promptVersion: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    generatedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
+/**
+ * Defines a self-assessment answer on a 1–5 scale.
+ */
+const selfAssessmentAnswer = {
+  type: Number,
+  required: true,
+  min: 1,
+  max: 5,
+  validate: Number.isInteger,
+};
+
+/**
+ * Stores pre-interview and post-interview self-assessments.
+ */
+const selfAssessmentSchema = new mongoose.Schema(
+  {
+    answers: {
+      q1: selfAssessmentAnswer,
+      q2: selfAssessmentAnswer,
+      q3: selfAssessmentAnswer,
+      q4: selfAssessmentAnswer,
+      q5: selfAssessmentAnswer,
+      q6: selfAssessmentAnswer,
+      q7: selfAssessmentAnswer,
+    },
+
+    questionnaireVersion: {
+      type: String,
+      default: "1.0",
+    },
+
+    submittedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  {
+    _id: false,
+  },
+);
 
 /**
  * Defines the conversation schema.
@@ -47,6 +181,105 @@ const conversationSchema = new mongoose.Schema(
       enum: ["legacy", "human_to_ai", "ai_to_ai"],
       default: "legacy",
       immutable: true,
+    },
+    /**
+     * Identifies the research protocol version.
+     */
+    protocolVersion: {
+      type: String,
+      enum: ["1.0", "2.0", "3.0"],
+      default: "1.0",
+      immutable: true,
+    },
+
+    /**
+     * Tracks the current interview round.
+     */
+    currentRound: {
+      type: Number,
+      enum: [1, 2],
+    },
+
+    /**
+     * Tracks the current phase of the interview.
+     */
+    currentPhase: {
+      type: String,
+      enum: [
+        "pre_self_assessment",
+        "round_1",
+        "generating_feedback",
+        "intermediate_feedback",
+        "round_2",
+        "self_reflection",
+        "post_self_assessment",
+        "post_questionnaire",
+        "final_feedback",
+        "completed",
+        "abandoned",
+      ],
+    },
+
+    /**
+     * Stores timing information for both rounds.
+     */
+    rounds: {
+      type: [roundSchema],
+      default: undefined,
+    },
+    /**
+     * Stores the self-assessment before the interview.
+     */
+    preSelfAssessment: {
+      type: selfAssessmentSchema,
+      default: undefined,
+    },
+
+    /**
+     * Stores the self-assessment after the interview.
+     */
+    postSelfAssessment: {
+      type: selfAssessmentSchema,
+      default: undefined,
+    },
+    /**
+     * Stores the therapist's self-reflection answers.
+     */
+    selfReflection: {
+      strengths: {
+        type: String,
+        trim: true,
+      },
+
+      missingTopics: {
+        type: String,
+        trim: true,
+      },
+
+      plannedImprovements: {
+        type: String,
+        trim: true,
+      },
+
+      submittedAt: {
+        type: Date,
+      },
+    },
+
+    /**
+     * Stores feedback generated after the first round.
+     */
+    intermediateFeedback: {
+      type: feedbackSchema,
+      default: null,
+    },
+
+    /**
+     * Stores feedback generated after the second round.
+     */
+    finalFeedback: {
+      type: feedbackSchema,
+      default: null,
     },
     /**
      * Links an AI simulation to its human interview.

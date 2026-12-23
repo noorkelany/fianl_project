@@ -18,7 +18,7 @@ import AdminLoginPage from "./pages/admin/AdminLoginPage";
 import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
 import ConversationDetailsPage from "./pages/admin/ConversationDetailsPage";
 import BiasAnalysisPage from "./pages/admin/BiasAnalysisPage";
-
+import ResearchAnalyticsPage from "./pages/admin/ResearchAnalyticsPage";
 // Protected routes.
 import ProtectedRoute from "./components/admin/ProtectedRoute";
 
@@ -67,6 +67,14 @@ export default function App() {
         }
       />
 
+      <Route
+        path="/admin/analytics"
+        element={
+          <ProtectedRoute>
+            <ResearchAnalyticsPage />
+          </ProtectedRoute>
+        }
+      />
       {/* Default administrator route */}
       <Route
         path="/admin"

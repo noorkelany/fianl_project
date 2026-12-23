@@ -16,26 +16,56 @@ const jwt = require("jsonwebtoken");
  */
 async function createParticipant(participantData) {
   const {
+    participantType,
     ageRange,
     gender,
     profession,
     yearsOfExperience,
+    studyYear,
     education,
     consent,
-  } = participantData;
+  } = participantData || {};
 
-  // Verify that the participant agreed to join the study.
+  // Verify participant consent.
   if (consent !== true) {
     throw new Error("Participant consent is required");
   }
 
+  // Validate participant type.
+  if (!["professional", "student"].includes(participantType)) {
+    throw new Error("Invalid participant type");
+  }
+
+  // Validate professional experience.
+  if (participantType === "professional") {
+    if (!Number.isFinite(yearsOfExperience) || yearsOfExperience < 0) {
+      throw new Error("Invalid years of experience");
+    }
+  }
+
+  // Validate student study year.
+  if (participantType === "student") {
+    if (!Number.isInteger(studyYear) || studyYear < 1) {
+      throw new Error("Invalid study year");
+    }
+  }
+
   // Create and store the participant.
   const participant = await Participant.create({
+    participantType,
     ageRange,
     gender,
     profession,
-    yearsOfExperience,
     education,
+
+    ...(participantType === "professional" && {
+      yearsOfExperience,
+    }),
+
+    ...(participantType === "student" && {
+      studyYear,
+    }),
+
     consentAt: new Date(),
   });
 

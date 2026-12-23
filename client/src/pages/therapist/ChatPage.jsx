@@ -1,46 +1,80 @@
 /**
  * Chat Page
  *
- * Manages the therapeutic interview between
- * a human therapist and a simulated AI patient.
+ * Manages the two-round therapeutic interview
+ * and all research participation phases.
  */
+
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+
 import useResearch from "../../context/useResearch";
+import ResearchPhasePanel from "./ResearchPhasePanel";
 import "../../styles/ChatPage.css";
 
 import {
   getConversationById,
   sendMessage,
+  completeFirstRound,
+  submitSelfReflection,
+  generateIntermediateFeedback,
+  startSecondRound,
+  completeSecondRound,
+  submitPostQuestionnaire,
+  generateFinalFeedback,
+  abandonConversation,
   endConversation,
+  submitPreSelfAssessment,
+  submitPostSelfAssessment,
 } from "../../services/conversationService";
 
 import { getScenarioById } from "../../services/scenarioService";
 
 export default function ChatPage() {
   const navigate = useNavigate();
+
   const { conversationId, scenarioId, participantToken } = useResearch();
 
-  const [scenarioOpen, setScenarioOpen] = useState(true);
+  const [conversation, setConversation] = useState(null);
   const [scenario, setScenario] = useState(null);
-  const [messages, setMessages] = useState([]);
+  const [scenarioOpen, setScenarioOpen] = useState(true);
   const [message, setMessage] = useState("");
-
   const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [ending, setEnding] = useState(false);
-  const [completed, setCompleted] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState("");
-  const [remainingSeconds, setRemainingSeconds] = useState(null);
-  const [timerDeadline, setTimerDeadline] = useState(null);
 
-  const canEndConversation = remainingSeconds === 0;
+  const [remainingSeconds, setRemainingSeconds] = useState(null);
+  const [minimumDuration, setMinimumDuration] = useState(900);
+  const [clockOffset, setClockOffset] = useState(0);
 
   const messagesEndRef = useRef(null);
   const operationRef = useRef(false);
+  const leavingRef = useRef(false);
+
+  const messages = conversation?.messages || [];
+  const phase = conversation?.currentPhase;
+  const currentRound = conversation?.currentRound;
+  const isTwoRound = ["2.0", "3.0"].includes(conversation?.protocolVersion);
+  const isInterview =
+    conversation?.status === "active" &&
+    (!isTwoRound || phase === "round_1" || phase === "round_2");
+
+  const activeRound = conversation?.rounds?.find(
+    (round) => round.roundNumber === currentRound,
+  );
+
+  const roundStartedAt = isTwoRound
+    ? activeRound?.startedAt
+    : conversation?.startedAt;
+
+  const hasRoundMessages = messages.some(
+    (item) =>
+      item.role === "user" && (!isTwoRound || item.round === currentRound),
+  );
 
   /**
-   * Loads the conversation and its research scenario.
+   * Loads the current conversation and scenario.
    */
   useEffect(() => {
     if (!conversationId || !scenarioId || !participantToken) {
@@ -52,51 +86,35 @@ export default function ChatPage() {
 
     async function loadChat() {
       try {
-        const [conversation, scenarioData] = await Promise.all([
+        const [conversationData, scenarioData] = await Promise.all([
           getConversationById(conversationId, participantToken),
           getScenarioById(scenarioId),
         ]);
 
         if (cancelled) return;
 
-        if (conversation.status === "completed") {
-          navigate("/completion", { replace: true });
-          return;
-        }
-
-        if (conversation.status !== "active") {
-          setError("השיחה אינה פעילה.");
-          return;
-        }
-
-        setMessages(conversation.messages);
+        setConversation(conversationData);
         setScenario(scenarioData);
-        // Calculate the remaining time using the server clock.
-        const startedAt = new Date(conversation.startedAt).getTime();
-        const serverTime = new Date(conversation.serverTime).getTime();
 
-        const minimumDuration = conversation.minimumDurationSeconds * 1000;
+        setMinimumDuration(conversationData.minimumDurationSeconds ?? 900);
 
-        const remainingTime = Math.max(
-          0,
-          startedAt + minimumDuration - serverTime,
-        );
+        const serverTime = new Date(conversationData.serverTime).getTime();
 
-        setTimerDeadline(Date.now() + remainingTime);
-        setRemainingSeconds(Math.ceil(remainingTime / 1000));
+        if (Number.isFinite(serverTime)) {
+          setClockOffset(serverTime - Date.now());
+        }
+
+        setScenarioOpen(conversationData.messages.length === 0);
       } catch (error) {
-        if (cancelled) return;
-
-        if (error.response?.status === 401) {
-          setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
-          return;
-        }
-
-        setError("אירעה שגיאה בטעינת השיחה.");
-      } finally {
         if (!cancelled) {
-          setLoading(false);
+          setError(
+            error.response?.status === 401
+              ? "תוקף ההתחברות פג."
+              : "אירעה שגיאה בטעינת השיחה.",
+          );
         }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
 
@@ -108,30 +126,36 @@ export default function ChatPage() {
   }, [conversationId, scenarioId, participantToken, navigate]);
 
   /**
-   * Automatically scrolls to the latest message.
+   * Redirects completed or abandoned conversations.
    */
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-    });
-  }, [messages, sending]);
+    if (conversation?.status === "completed") {
+      navigate("/completion", { replace: true });
+    }
+
+    if (conversation?.status === "abandoned") {
+      navigate("/", { replace: true });
+    }
+  }, [conversation?.status, navigate]);
 
   /**
-   * Updates the remaining interview time every second.
+   * Updates the timer for the current interview round.
    */
   useEffect(() => {
-    if (timerDeadline === null || completed) {
+    if (!isInterview || !roundStartedAt) {
+      setRemainingSeconds(null);
       return;
     }
 
-    function updateTimer() {
-      const remaining = Math.max(
-        0,
-        Math.ceil((timerDeadline - Date.now()) / 1000),
-      );
+    const deadline =
+      new Date(roundStartedAt).getTime() + minimumDuration * 1000;
 
-      setRemainingSeconds(remaining);
+    function updateTimer() {
+      const serverNow = Date.now() + clockOffset;
+
+      setRemainingSeconds(
+        Math.max(0, Math.ceil((deadline - serverNow) / 1000)),
+      );
     }
 
     updateTimer();
@@ -139,11 +163,18 @@ export default function ChatPage() {
     const interval = setInterval(updateTimer, 1000);
 
     return () => clearInterval(interval);
-  }, [timerDeadline, completed]);
+  }, [isInterview, roundStartedAt, minimumDuration, clockOffset]);
 
   /**
-   * Formats seconds as MM:SS.
+   * Scrolls to the latest interview message.
    */
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  }, [messages, busy, phase]);
+
   function formatTimer(seconds) {
     const minutes = Math.floor(seconds / 60);
     const remainder = seconds % 60;
@@ -153,101 +184,196 @@ export default function ChatPage() {
       "0",
     )}`;
   }
+
   /**
-   * Sends a therapist message to the backend
-   * and updates the conversation history.
+   * Executes research actions.
    */
-  async function handleSendMessage(event) {
-    event.preventDefault();
-
-    const content = message.trim();
-
-    if (!content || operationRef.current || loading || !scenario || completed) {
+  async function handleAction(action, payload) {
+    if (operationRef.current || leavingRef.current || loading) {
       return;
     }
 
     operationRef.current = true;
-    setSending(true);
+    setBusy(action);
     setError("");
 
     try {
-      const result = await sendMessage(
-        conversationId,
-        content,
-        participantToken,
-      );
+      let updatedConversation;
 
-      setMessages(result.conversation.messages);
-      setMessage("");
+      switch (action) {
+        case "send": {
+          const result = await sendMessage(
+            conversationId,
+            payload,
+            participantToken,
+          );
 
-      // Collapse the scenario after the first successful exchange.
-      if (messages.length === 0) {
-        setScenarioOpen(false);
+          updatedConversation = result.conversation;
+          setMessage("");
+
+          if (messages.length === 0) {
+            setScenarioOpen(false);
+          }
+
+          break;
+        }
+
+        case "completeRound":
+          updatedConversation = !isTwoRound
+            ? await endConversation(conversationId, participantToken)
+            : currentRound === 1
+              ? await completeFirstRound(conversationId, participantToken)
+              : await completeSecondRound(conversationId, participantToken);
+          break;
+        case "preSelfAssessment":
+          updatedConversation = await submitPreSelfAssessment(
+            conversationId,
+            payload,
+            participantToken,
+          );
+          break;
+
+        case "postSelfAssessment":
+          updatedConversation = await submitPostSelfAssessment(
+            conversationId,
+            payload,
+            participantToken,
+          );
+          break;
+        case "reflection":
+          updatedConversation = await submitSelfReflection(
+            conversationId,
+            payload,
+            participantToken,
+          );
+          break;
+
+        case "intermediateFeedback":
+          updatedConversation = await generateIntermediateFeedback(
+            conversationId,
+            participantToken,
+          );
+          break;
+
+        case "startRoundTwo":
+          updatedConversation = await startSecondRound(
+            conversationId,
+            participantToken,
+          );
+          break;
+
+        case "questionnaire": {
+          const result = await submitPostQuestionnaire(
+            conversationId,
+            payload.answers,
+            payload.experience,
+            participantToken,
+          );
+
+          updatedConversation = result.conversation;
+          break;
+        }
+
+        case "finalFeedback":
+          updatedConversation = await generateFinalFeedback(
+            conversationId,
+            participantToken,
+          );
+          break;
+
+        case "finish":
+          updatedConversation = await endConversation(
+            conversationId,
+            participantToken,
+          );
+          break;
+
+        default:
+          return;
       }
+
+      // Do not overwrite a newer conversation state.
+      setConversation((previous) => {
+        if (previous && previous.__v > updatedConversation.__v) {
+          return previous;
+        }
+
+        return updatedConversation;
+      });
     } catch (error) {
       if (error.response?.status === 401) {
-        setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
-        return;
-      }
+        setError("תוקף ההתחברות פג.");
+      } else if (error.response?.status === 429) {
+        setError("שירות הבינה המלאכותית אינו זמין כרגע. נסו שוב בהמשך.");
+      } else {
+        setError("הפעולה נכשלה. אנא נסו שוב.");
 
-      setError("שליחת ההודעה נכשלה. אנא נסו שוב.");
+        // Restore the current server state after a failed request.
+        try {
+          const latest = await getConversationById(
+            conversationId,
+            participantToken,
+          );
+
+          setConversation((previous) =>
+            previous?.__v > latest.__v ? previous : latest,
+          );
+        } catch {
+          // Keep the current state if recovery fails.
+        }
+      }
     } finally {
-      setSending(false);
+      setBusy("");
       operationRef.current = false;
     }
   }
 
   /**
-   * Completes the therapeutic interview
-   * and navigates to the completion page.
+   * Allows participants to withdraw from the research.
    */
-  async function handleEndConversation() {
-    if (operationRef.current || loading || completed) {
-      return;
-    }
+  async function handleAbandon() {
+    if (leavingRef.current || !conversation) return;
 
-    if (messages.length === 0) {
-      window.alert("יש לשלוח לפחות הודעה אחת.");
-      return;
-    }
-
-    const confirmed = window.confirm("האם אתם בטוחים שברצונכם לסיים את השיחה?");
+    const confirmed = window.confirm("האם ברצונכם להפסיק את ההשתתפות במחקר?");
 
     if (!confirmed) return;
 
-    operationRef.current = true;
-    setEnding(true);
+    leavingRef.current = true;
+    setLeaving(true);
     setError("");
 
     try {
-      await endConversation(conversationId, participantToken);
+      let updated;
 
-      setCompleted(true);
-      navigate("/completion", { replace: true });
+      try {
+        updated = await abandonConversation(conversationId, participantToken);
+      } catch (error) {
+        if (
+          error.response?.data?.error !== "Conversation changed. Please retry"
+        ) {
+          throw error;
+        }
+
+        updated = await abandonConversation(conversationId, participantToken);
+      }
+
+      setConversation(updated);
     } catch (error) {
-      if (
-        error.response?.data?.error ===
-        "Minimum conversation duration not reached"
-      ) {
-        setError("טרם חלף משך התשאול המינימלי.");
-        return;
-      }
-      if (error.response?.status === 401) {
-        setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
-        return;
-      }
-
-      setError("אירעה שגיאה בסיום השיחה. אנא נסו שוב.");
+      setError("לא הצלחנו לסיים את ההשתתפות. ניתן לנסות שוב או לצאת מהדף.");
     } finally {
-      setEnding(false);
-      operationRef.current = false;
+      leavingRef.current = false;
+      setLeaving(false);
     }
   }
 
-  /**
-   * Sends a message using Enter.
-   * Shift + Enter creates a new line.
-   */
+  function handleSendMessage(event) {
+    event.preventDefault();
+
+    if (!message.trim() || !isInterview || !scenario) return;
+
+    handleAction("send", message.trim());
+  }
+
   function handleKeyDown(event) {
     if (
       event.key === "Enter" &&
@@ -262,21 +388,21 @@ export default function ChatPage() {
   return (
     <main className="chat-page" dir="rtl">
       <section className="chat-container">
-        {/* Chat header */}
-
         <header className="chat-header">
           <h1>AI Therapy Support</h1>
-          <p>שלב 4 מתוך 4 – תשאול טיפולי</p>
+          <p>
+            {isInterview && isTwoRound
+              ? `סבב ${currentRound} מתוך 2`
+              : "תהליך המחקר הטיפולי"}
+          </p>
         </header>
 
-        {remainingSeconds !== null && (
-          <section
-            className={`chat-timer ${
-              canEndConversation ? "chat-timer-completed" : ""
-            }`}
-          >
+        {loading && <p className="chat-loading">טוען את השיחה...</p>}
+
+        {isInterview && remainingSeconds !== null && (
+          <section className="chat-timer">
             <p>
-              {canEndConversation
+              {remainingSeconds === 0
                 ? "משך התשאול המומלץ הושג"
                 : "הזמן שנותר למשך התשאול המומלץ"}
             </p>
@@ -285,64 +411,108 @@ export default function ChatPage() {
               {formatTimer(remainingSeconds)}
             </strong>
 
-            <small>ניתן לסיים את השיחה בכל עת או להמשיך בתשאול.</small>
+            <small>ניתן לסיים את הסבב גם לפני תום הזמן.</small>
           </section>
         )}
-        {/* Research scenario */}
 
-        {scenario && (
+        {isInterview && scenario && (
           <details
             className="chat-scenario"
             open={scenarioOpen}
             onToggle={(event) => setScenarioOpen(event.currentTarget.open)}
           >
             <summary>המקרה הטיפולי</summary>
-
             <h3>{scenario.title}</h3>
             <p>{scenario.description}</p>
             <p>{scenario.instructions}</p>
           </details>
         )}
 
-        {/* Conversation messages */}
-
-        <section
-          className="chat-messages"
-          aria-label="היסטוריית השיחה"
-          aria-live="polite"
-        >
-          {loading && <p className="chat-loading">טוען את השיחה...</p>}
-
-          {!loading && scenario && messages.length === 0 && (
-            <div className="chat-empty">
-              <h2>תחילת התשאול הטיפולי</h2>
-
-              <p>
-                לפניכם מטופל מדומה. התחילו את השיחה באמצעות שאלות שיעזרו לכם
-                להבין את מצבו, רגשותיו והקשיים שהוא חווה.
-              </p>
-            </div>
-          )}
-
-          {messages.map((item) => (
-            <article
-              key={item._id || item.sequence}
-              className={`chat-message ${
-                item.role === "user" ? "therapist-message" : "ai-message"
-              }`}
+        {isInterview && (
+          <>
+            <section
+              className="chat-messages"
+              aria-label="היסטוריית השיחה"
+              aria-live="polite"
             >
-              <span className="message-author">
-                {item.role === "user" ? "המטפל/ת" : "מטופל מדומה"}
-              </span>
+              {messages.length === 0 && (
+                <p className="chat-empty">התחילו את התשאול עם המטופל המדומה.</p>
+              )}
 
-              <p>{item.content}</p>
-            </article>
-          ))}
+              {messages.map((item, index) => (
+                <div
+                  className="chat-message-row"
+                  key={item._id || item.sequence}
+                >
+                  {isTwoRound &&
+                    (index === 0 ||
+                      messages[index - 1].round !== item.round) && (
+                      <div className="round-divider">סבב {item.round}</div>
+                    )}
 
-          <div ref={messagesEndRef}></div>
-        </section>
+                  <article
+                    className={`chat-message ${
+                      item.role === "user" ? "therapist-message" : "ai-message"
+                    }`}
+                  >
+                    <span className="message-author">
+                      {item.role === "user" ? "המטפל/ת" : "מטופל מדומה"}
+                    </span>
 
-        {/* Error message */}
+                    <p>{item.content}</p>
+                  </article>
+                </div>
+              ))}
+
+              {busy === "send" && (
+                <div className="ai-typing">המטופל מקליד...</div>
+              )}
+
+              <div ref={messagesEndRef} />
+            </section>
+
+            <form className="chat-input-form" onSubmit={handleSendMessage}>
+              <textarea
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="כתבו את ההודעה למטופל..."
+                aria-label="הודעה למטופל המדומה"
+                rows={3}
+                disabled={!!busy || leaving || !scenario}
+              />
+
+              <button
+                type="submit"
+                className="send-message-button"
+                disabled={!message.trim() || !!busy || leaving || !scenario}
+              >
+                {busy === "send" ? "שולח..." : "שליחה"}
+              </button>
+            </form>
+
+            <button
+              className="end-conversation-button"
+              disabled={!!busy || leaving || !hasRoundMessages}
+              onClick={() => {
+                if (window.confirm("האם לסיים את התשאול הנוכחי?")) {
+                  handleAction("completeRound");
+                }
+              }}
+            >
+              {isTwoRound ? `סיום סבב ${currentRound}` : "סיום השיחה"}
+            </button>
+          </>
+        )}
+
+        {!loading && conversation?.status === "active" && !isInterview && (
+          <ResearchPhasePanel
+            key={conversation._id}
+            conversation={conversation}
+            busy={!!busy || leaving}
+            onAction={handleAction}
+          />
+        )}
 
         {error && (
           <p className="chat-error" role="alert">
@@ -350,52 +520,20 @@ export default function ChatPage() {
           </p>
         )}
 
-        {/* Message input */}
-
-        <form className="chat-input-form" onSubmit={handleSendMessage}>
-          <textarea
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="כתבו את ההודעה למטופל כאן..."
-            aria-label="הודעה למטופל המדומה"
-            rows={3}
-            disabled={loading || sending || ending || !scenario || completed}
-          />
-
-          <button
-            type="submit"
-            className="send-message-button"
-            disabled={
-              !message.trim() ||
-              loading ||
-              sending ||
-              ending ||
-              !scenario ||
-              completed
-            }
-          >
-            {sending ? "שולח..." : "שליחה"}
-          </button>
-        </form>
-
-        {/* Research notice */}
-
         <p className="chat-notice">
           המערכת מיועדת לצורכי מחקר בלבד. אין להזין פרטים מזהים של מטופלים
           אמיתיים.
         </p>
 
-        {/* End conversation */}
-
-        <button
-          type="button"
-          className="end-conversation-button"
-          onClick={handleEndConversation}
-          disabled={loading || sending || ending || completed}
-        >
-          {ending ? "מסיים את השיחה..." : "סיום השיחה"}
-        </button>
+        {isTwoRound && conversation?.status === "active" && (
+          <button
+            className="abandon-research-button"
+            disabled={leaving}
+            onClick={handleAbandon}
+          >
+            {leaving ? "מסיים השתתפות..." : "פרישה מהמחקר"}
+          </button>
+        )}
       </section>
     </main>
   );

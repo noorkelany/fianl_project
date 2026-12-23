@@ -195,6 +195,9 @@ export default function ConversationDetailsPage() {
   const participant = conversation?.participantId;
   const scenario = conversation?.scenarioId;
   const messages = conversation?.messages || [];
+  const rounds = conversation?.rounds || [];
+  const questionnaire = conversation?.questionnaire;
+  const reflection = conversation?.selfReflection;
 
   const isHumanConversation = conversation?.conversationType === "human_to_ai";
 
@@ -477,6 +480,173 @@ export default function ConversationDetailsPage() {
               </section>
             )}
 
+            {/* Interview rounds */}
+
+            {isHumanConversation && rounds.length > 0 && (
+              <section className="details-card">
+                <h2>סבבי התשאול</h2>
+
+                <div className="details-rounds-grid">
+                  {rounds.map((round) => (
+                    <div className="details-round-card" key={round.roundNumber}>
+                      <h3>סבב {round.roundNumber}</h3>
+
+                      <p>
+                        סטטוס:{" "}
+                        {round.status === "pending"
+                          ? "טרם התחיל"
+                          : getStatusLabel(round.status)}
+                      </p>
+
+                      <p>התחלה: {formatDate(round.startedAt)}</p>
+
+                      <p>סיום: {formatDate(round.endedAt)}</p>
+
+                      <p>משך: {formatDuration(round.duration)}</p>
+
+                      <p>
+                        מספר הודעות:{" "}
+                        {
+                          messages.filter(
+                            (message) => message.round === round.roundNumber,
+                          ).length
+                        }
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Intermediate and final feedback */}
+
+            {isHumanConversation &&
+              [
+                {
+                  title: "משוב ביניים",
+                  feedback: conversation.intermediateFeedback,
+                },
+                {
+                  title: "משוב סופי והשוואה בין הסבבים",
+                  feedback: conversation.finalFeedback,
+                },
+              ].map(({ title, feedback }) =>
+                feedback?.generatedAt ? (
+                  <section className="details-card" key={title}>
+                    <h2>{title}</h2>
+
+                    <p className="details-feedback-summary">
+                      {feedback.summary}
+                    </p>
+
+                    {[
+                      { label: "חוזקות", items: feedback.strengths },
+                      { label: "נקודות לשיפור", items: feedback.improvements },
+                      {
+                        label: "שאלות מומלצות",
+                        items: feedback.suggestedQuestions,
+                      },
+                    ].map(({ label, items }) => (
+                      <div className="details-feedback-group" key={label}>
+                        <h3>{label}</h3>
+
+                        <ul>
+                          {(items || []).map((item, index) => (
+                            <li key={index}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+
+                    <small>
+                      מודל: {feedback.model} | גרסת Prompt:{" "}
+                      {feedback.promptVersion}
+                    </small>
+                  </section>
+                ) : null,
+              )}
+
+            {/* Self-reflection */}
+
+            {isHumanConversation && reflection?.submittedAt && (
+              <section className="details-card">
+                <h2>רפלקציה עצמית</h2>
+
+                <h3>חוזקות</h3>
+                <p>{reflection.strengths}</p>
+
+                <h3>נושאים הדורשים בירור נוסף</h3>
+                <p>{reflection.missingTopics}</p>
+
+                <h3>שיפורים מתוכננים</h3>
+                <p>{reflection.plannedImprovements}</p>
+
+                <small>מועד מילוי: {formatDate(reflection.submittedAt)}</small>
+              </section>
+            )}
+
+            {/* UMUX questionnaire */}
+
+            {isHumanConversation && questionnaire && (
+              <section className="details-card">
+                <h2>שאלון חוויית השימוש</h2>
+
+                <div className="details-umux-score">
+                  <span>ציון UMUX</span>
+                  <strong>
+                    {Number.isFinite(questionnaire.score)
+                      ? questionnaire.score.toFixed(1)
+                      : "—"}{" "}
+                    / 100
+                  </strong>
+                </div>
+
+                <div className="details-grid">
+                  {[1, 2, 3, 4].map((number) => (
+                    <div key={number}>
+                      <span>סעיף UMUX {number}</span>
+                      <strong>
+                        {questionnaire.answers?.[`q${number}`] ?? "—"} / 7
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+
+                {questionnaire.experience && (
+                  <>
+                    <h3>הערכה נוספת של חוויית המשתמש</h3>
+
+                    <div className="details-grid">
+                      <div>
+                        <span>תרומת משוב ה-AI</span>
+                        <strong>
+                          {questionnaire.experience.feedbackUsefulness ?? "—"} /
+                          7
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>מציאותיות המטופל המדומה</span>
+                        <strong>
+                          {questionnaire.experience.patientRealism ?? "—"} / 7
+                        </strong>
+                      </div>
+                    </div>
+
+                    <h3>הצעות לשיפור</h3>
+
+                    <p className="details-feedback-summary">
+                      {questionnaire.experience.suggestions ||
+                        "לא נכתבו הצעות לשיפור."}
+                    </p>
+                  </>
+                )}
+
+                <small>
+                  מועד מילוי: {formatDate(questionnaire.submittedAt)}
+                </small>
+              </section>
+            )}
             {/* Complete conversation */}
 
             <section className="details-card">
@@ -494,8 +664,10 @@ export default function ConversationDetailsPage() {
                   >
                     <div className="details-message-header">
                       <strong>{getSpeakerLabel(message.role)}</strong>
-
-                      <span>הודעה {message.sequence}</span>
+                      <span>
+                        {message.round && `סבב ${message.round} | `}
+                        הודעה {message.sequence}
+                      </span>{" "}
                     </div>
 
                     <p dir="auto">{message.content}</p>

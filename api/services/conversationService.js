@@ -11,8 +11,28 @@ const Conversation = require("../models/Conversation");
 const Participant = require("../models/Participant");
 const Scenario = require("../models/Scenario");
 const patientBotService = require("./patientBotService");
-
+const feedbackService = require("./feedbackService");
+const questionnaireService = require("./questionnaireService");
 const PATIENT_PROMPT_VERSION = "1.0";
+const RESEARCH_PROTOCOL_VERSION = "3.0";
+
+function isTwoRoundResearchProtocol(conversation) {
+  return ["2.0", "3.0"].includes(conversation.protocolVersion);
+}
+
+const INTERVIEW_PHASES = {
+  ROUND_1: "round_1",
+  SELF_REFLECTION: "self_reflection",
+  GENERATING_FEEDBACK: "generating_feedback",
+  INTERMEDIATE_FEEDBACK: "intermediate_feedback",
+  ROUND_2: "round_2",
+  POST_QUESTIONNAIRE: "post_questionnaire",
+  FINAL_FEEDBACK: "final_feedback",
+  COMPLETED: "completed",
+  ABANDONED: "abandoned",
+  PRE_SELF_ASSESSMENT: "pre_self_assessment",
+  POST_SELF_ASSESSMENT: "post_self_assessment",
+};
 
 /**
  * Returns the minimum required interview duration in seconds.
@@ -26,7 +46,164 @@ function getMinimumDuration() {
 
   return duration;
 }
+/**
+ * Validates the seven self-assessment answers.
+ */
+function validateSelfAssessmentAnswers(answers) {
+  if (!answers || typeof answers !== "object" || Array.isArray(answers)) {
+    throw new Error("Invalid self-assessment answers");
+  }
 
+  const validatedAnswers = {};
+
+  for (let i = 1; i <= 7; i++) {
+    const key = `q${i}`;
+    const value = answers[key];
+
+    if (!Number.isInteger(value) || value < 1 || value > 5) {
+      throw new Error("Invalid self-assessment answers");
+    }
+
+    validatedAnswers[key] = value;
+  }
+
+  return validatedAnswers;
+}
+
+/**
+ * Saves the PRE questionnaire and starts the first round.
+ */
+async function submitPreSelfAssessment(conversationId, answers) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (
+    conversation.protocolVersion !== "3.0" ||
+    conversation.status !== "active" ||
+    conversation.currentPhase !== INTERVIEW_PHASES.PRE_SELF_ASSESSMENT
+  ) {
+    throw new Error("Pre self-assessment is not available");
+  }
+
+  const validatedAnswers = validateSelfAssessmentAnswers(answers);
+  const now = new Date();
+
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      currentPhase: INTERVIEW_PHASES.PRE_SELF_ASSESSMENT,
+      __v: conversation.__v,
+      rounds: {
+        $elemMatch: {
+          roundNumber: 1,
+          status: "pending",
+        },
+      },
+    },
+    {
+      $set: {
+        preSelfAssessment: {
+          answers: validatedAnswers,
+          questionnaireVersion: "1.0",
+          submittedAt: now,
+        },
+
+        currentRound: 1,
+        currentPhase: INTERVIEW_PHASES.ROUND_1,
+
+        "rounds.$[round].startedAt": now,
+        "rounds.$[round].status": "active",
+      },
+
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      arrayFilters: [
+        {
+          "round.roundNumber": 1,
+          "round.status": "pending",
+        },
+      ],
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
+
+/**
+ * Saves the POST questionnaire after self-reflection.
+ */
+async function submitPostSelfAssessment(conversationId, answers) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (
+    conversation.protocolVersion !== "3.0" ||
+    conversation.status !== "active" ||
+    conversation.currentPhase !== INTERVIEW_PHASES.POST_SELF_ASSESSMENT
+  ) {
+    throw new Error("Post self-assessment is not available");
+  }
+
+  if (!conversation.preSelfAssessment?.submittedAt) {
+    throw new Error("Pre self-assessment is required");
+  }
+
+  if (!conversation.selfReflection?.submittedAt) {
+    throw new Error("Self-reflection is required");
+  }
+
+  const validatedAnswers = validateSelfAssessmentAnswers(answers);
+
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      currentPhase: INTERVIEW_PHASES.POST_SELF_ASSESSMENT,
+      __v: conversation.__v,
+    },
+    {
+      $set: {
+        postSelfAssessment: {
+          answers: validatedAnswers,
+          questionnaireVersion: "1.0",
+          submittedAt: new Date(),
+        },
+
+        currentPhase: INTERVIEW_PHASES.POST_QUESTIONNAIRE,
+      },
+
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
 /**
  * Creates a new human-to-AI therapeutic interview.
  */
@@ -68,15 +245,36 @@ async function startConversation(participantId, scenarioId) {
     throw new Error("OPENAI_MODEL is not defined");
   }
 
-  // Create a human-to-AI conversation.
+  // Initialize the interview start time.
+  const startedAt = new Date();
+
+  // Create a two-round human-to-AI conversation.
   const conversation = await Conversation.create({
     conversationType: "human_to_ai",
+    protocolVersion: RESEARCH_PROTOCOL_VERSION,
+
     participantId,
     scenarioId,
     scenarioVersion: scenario.version,
 
+    currentRound: 1,
+    currentPhase: INTERVIEW_PHASES.PRE_SELF_ASSESSMENT,
+
+    rounds: [
+      {
+        roundNumber: 1,
+        startedAt: null,
+        status: "pending",
+      },
+      {
+        roundNumber: 2,
+        startedAt: null,
+        status: "pending",
+      },
+    ],
+
     messages: [],
-    startedAt: new Date(),
+    startedAt,
     status: "active",
     analysisStatus: "pending",
     workflowStatus: "pending",
@@ -123,6 +321,27 @@ async function sendMessage(conversationId, message) {
   if (conversation.status !== "active") {
     throw new Error("Conversation is not active");
   }
+  const isTwoRoundProtocol =
+    conversation.protocolVersion === RESEARCH_PROTOCOL_VERSION;
+
+  // Allow messages only during active interview rounds.
+  if (isTwoRoundProtocol) {
+    const isFirstRound =
+      conversation.currentPhase === INTERVIEW_PHASES.ROUND_1 &&
+      conversation.currentRound === 1;
+
+    const isSecondRound =
+      conversation.currentPhase === INTERVIEW_PHASES.ROUND_2 &&
+      conversation.currentRound === 2;
+
+    const activeRound = conversation.rounds?.find(
+      (round) => round.roundNumber === conversation.currentRound,
+    );
+
+    if ((!isFirstRound && !isSecondRound) || activeRound?.status !== "active") {
+      throw new Error("Messages are not allowed in the current phase");
+    }
+  }
 
   // Load the private patient profile on the server.
   const scenario = await Scenario.findById(conversation.scenarioId).select(
@@ -160,6 +379,11 @@ async function sendMessage(conversationId, message) {
     role: "user",
     content: message.trim(),
     sequence: conversation.messages.length + 1,
+
+    ...(isTwoRoundProtocol && {
+      round: conversation.currentRound,
+    }),
+
     timestamp: new Date(),
   };
 
@@ -178,6 +402,11 @@ async function sendMessage(conversationId, message) {
     role: "assistant",
     content: reply.trim(),
     sequence: userMessage.sequence + 1,
+
+    ...(isTwoRoundProtocol && {
+      round: conversation.currentRound,
+    }),
+
     timestamp: new Date(),
   };
 
@@ -213,6 +442,498 @@ async function sendMessage(conversationId, message) {
     reply: assistantMessage.content,
   };
 }
+/**
+ * Completes the first interview round and moves
+ * the therapist to the self-reflection phase.
+ */
+async function completeFirstRound(conversationId) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (conversation.protocolVersion !== RESEARCH_PROTOCOL_VERSION) {
+    throw new Error("Invalid research protocol");
+  }
+
+  if (conversation.status !== "active") {
+    throw new Error("Conversation is not active");
+  }
+
+  if (
+    conversation.currentRound !== 1 ||
+    conversation.currentPhase !== INTERVIEW_PHASES.ROUND_1
+  ) {
+    throw new Error("First round is not active");
+  }
+
+  const firstRound = conversation.rounds.find(
+    (round) => round.roundNumber === 1,
+  );
+
+  if (!firstRound?.startedAt || firstRound.status !== "active") {
+    throw new Error("Invalid first round");
+  }
+
+  const hasMessages = conversation.messages.some(
+    (message) => message.round === 1 && message.role === "user",
+  );
+
+  if (!hasMessages) {
+    throw new Error("First round has no messages");
+  }
+
+  const endedAt = new Date();
+
+  const duration = Math.max(
+    0,
+    Math.floor((endedAt.getTime() - firstRound.startedAt.getTime()) / 1000),
+  );
+
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      currentRound: 1,
+      currentPhase: INTERVIEW_PHASES.ROUND_1,
+      __v: conversation.__v,
+    },
+    {
+      $set: {
+        "rounds.$[round].endedAt": endedAt,
+        "rounds.$[round].duration": duration,
+        "rounds.$[round].status": "completed",
+
+        currentPhase: INTERVIEW_PHASES.GENERATING_FEEDBACK,
+      },
+
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      arrayFilters: [
+        {
+          "round.roundNumber": 1,
+          "round.status": "active",
+        },
+      ],
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
+
+/**
+ * Stores the therapist's self-reflection answers
+ * before generating intermediate AI feedback.
+ */
+async function submitSelfReflection(conversationId, answers) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (conversation.protocolVersion !== RESEARCH_PROTOCOL_VERSION) {
+    throw new Error("Invalid research protocol");
+  }
+
+  if (conversation.status !== "active") {
+    throw new Error("Conversation is not active");
+  }
+
+  if (conversation.currentPhase !== INTERVIEW_PHASES.SELF_REFLECTION) {
+    throw new Error("Self-reflection is not available");
+  }
+
+  // Validate the reflection answers.
+  const fields = ["strengths", "missingTopics", "plannedImprovements"];
+
+  for (const field of fields) {
+    if (
+      typeof answers?.[field] !== "string" ||
+      !answers[field].trim() ||
+      answers[field].length > 2000
+    ) {
+      throw new Error("Invalid self-reflection answers");
+    }
+  }
+
+  // Store the therapist's reflection.
+  const selfReflection = {
+    strengths: answers.strengths.trim(),
+    missingTopics: answers.missingTopics.trim(),
+    plannedImprovements: answers.plannedImprovements.trim(),
+    submittedAt: new Date(),
+  };
+
+  // Save the reflection and advance to the feedback phase.
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      currentRound: 2,
+      currentPhase: INTERVIEW_PHASES.SELF_REFLECTION,
+      __v: conversation.__v,
+    },
+    {
+      $set: {
+        selfReflection,
+        currentPhase:
+          conversation.protocolVersion === "3.0"
+            ? INTERVIEW_PHASES.POST_SELF_ASSESSMENT
+            : INTERVIEW_PHASES.POST_QUESTIONNAIRE,
+      },
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
+
+/**
+ * Generates and stores personalized intermediate feedback
+ * after the therapist completes the self-reflection.
+ */
+async function generateIntermediateFeedback(conversationId) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (conversation.protocolVersion !== RESEARCH_PROTOCOL_VERSION) {
+    throw new Error("Invalid research protocol");
+  }
+
+  if (conversation.status !== "active") {
+    throw new Error("Conversation is not active");
+  }
+
+  // Return existing feedback instead of generating it again.
+  if (
+    conversation.currentPhase === INTERVIEW_PHASES.INTERMEDIATE_FEEDBACK &&
+    conversation.intermediateFeedback
+  ) {
+    return conversation;
+  }
+
+  if (
+    conversation.currentPhase !== INTERVIEW_PHASES.GENERATING_FEEDBACK ||
+    conversation.currentRound !== 1
+  ) {
+    throw new Error("Feedback generation is not available");
+  }
+
+  // Generate feedback based on the first interview round.
+  const feedback =
+    await feedbackService.generateIntermediateFeedback(conversation);
+
+  // Store the feedback and advance to the feedback display phase.
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      currentRound: 1,
+      currentPhase: INTERVIEW_PHASES.GENERATING_FEEDBACK,
+      __v: conversation.__v,
+    },
+    {
+      $set: {
+        intermediateFeedback: feedback,
+        currentPhase: INTERVIEW_PHASES.INTERMEDIATE_FEEDBACK,
+      },
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
+
+/**
+ * Starts the second interview round while preserving
+ * the complete conversation history.
+ */
+async function startSecondRound(conversationId) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (conversation.protocolVersion !== RESEARCH_PROTOCOL_VERSION) {
+    throw new Error("Invalid research protocol");
+  }
+
+  if (conversation.status !== "active") {
+    throw new Error("Conversation is not active");
+  }
+
+  if (
+    conversation.currentRound !== 1 ||
+    conversation.currentPhase !== INTERVIEW_PHASES.INTERMEDIATE_FEEDBACK
+  ) {
+    throw new Error("Second round is not available");
+  }
+
+  if (!conversation.intermediateFeedback?.generatedAt) {
+    throw new Error("Intermediate feedback is required");
+  }
+
+  const firstRound = conversation.rounds?.find(
+    (round) => round.roundNumber === 1,
+  );
+
+  const secondRound = conversation.rounds?.find(
+    (round) => round.roundNumber === 2,
+  );
+
+  if (firstRound?.status !== "completed" || secondRound?.status !== "pending") {
+    throw new Error("Invalid interview rounds");
+  }
+
+  const startedAt = new Date();
+
+  // Activate the second round without creating a new conversation.
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      currentRound: 1,
+      currentPhase: INTERVIEW_PHASES.INTERMEDIATE_FEEDBACK,
+      __v: conversation.__v,
+    },
+    {
+      $set: {
+        currentRound: 2,
+        currentPhase: INTERVIEW_PHASES.ROUND_2,
+
+        "rounds.$[round].startedAt": startedAt,
+        "rounds.$[round].status": "active",
+      },
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      arrayFilters: [
+        {
+          "round.roundNumber": 2,
+          "round.status": "pending",
+        },
+      ],
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
+
+/**
+ * Completes the second interview round and moves
+ * the therapist to the post-questionnaire phase.
+ */
+async function completeSecondRound(conversationId) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (conversation.protocolVersion !== RESEARCH_PROTOCOL_VERSION) {
+    throw new Error("Invalid research protocol");
+  }
+
+  if (conversation.status !== "active") {
+    throw new Error("Conversation is not active");
+  }
+
+  if (
+    conversation.currentRound !== 2 ||
+    conversation.currentPhase !== INTERVIEW_PHASES.ROUND_2
+  ) {
+    throw new Error("Second round is not active");
+  }
+
+  const secondRound = conversation.rounds?.find(
+    (round) => round.roundNumber === 2,
+  );
+
+  if (!secondRound?.startedAt || secondRound.status !== "active") {
+    throw new Error("Invalid second round");
+  }
+
+  const hasMessages = conversation.messages.some(
+    (message) => message.round === 2 && message.role === "user",
+  );
+
+  if (!hasMessages) {
+    throw new Error("Second round has no messages");
+  }
+
+  const endedAt = new Date();
+
+  const duration = Math.max(
+    0,
+    Math.floor((endedAt.getTime() - secondRound.startedAt.getTime()) / 1000),
+  );
+
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      currentRound: 2,
+      currentPhase: INTERVIEW_PHASES.ROUND_2,
+      __v: conversation.__v,
+    },
+    {
+      $set: {
+        "rounds.$[round].endedAt": endedAt,
+        "rounds.$[round].duration": duration,
+        "rounds.$[round].status": "completed",
+
+        currentPhase: INTERVIEW_PHASES.SELF_REFLECTION,
+      },
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      arrayFilters: [
+        {
+          "round.roundNumber": 2,
+          "round.status": "active",
+        },
+      ],
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
+
+/**
+ * Allows the therapist to leave the research
+ * at any active phase without restrictions.
+ */
+async function abandonConversation(conversationId) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (conversation.protocolVersion !== RESEARCH_PROTOCOL_VERSION) {
+    throw new Error("Invalid research protocol");
+  }
+
+  // Allow repeated requests without changing saved data.
+  if (conversation.status === "abandoned") {
+    return conversation;
+  }
+
+  if (conversation.status !== "active") {
+    throw new Error("Conversation is not active");
+  }
+
+  const endedAt = new Date();
+
+  const duration = Math.max(
+    0,
+    Math.floor((endedAt.getTime() - conversation.startedAt.getTime()) / 1000),
+  );
+
+  // Preserve completed rounds and close any active round.
+  const rounds = conversation.rounds.map((round) => {
+    const roundData = round.toObject();
+
+    if (round.status === "active") {
+      return {
+        ...roundData,
+        status: "abandoned",
+        endedAt,
+        duration: round.startedAt
+          ? Math.max(
+              0,
+              Math.floor(
+                (endedAt.getTime() - round.startedAt.getTime()) / 1000,
+              ),
+            )
+          : null,
+      };
+    }
+
+    return roundData;
+  });
+
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      __v: conversation.__v,
+    },
+    {
+      $set: {
+        rounds,
+        endedAt,
+        duration,
+        status: "abandoned",
+        currentPhase: INTERVIEW_PHASES.ABANDONED,
+      },
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
 
 /**
  * Completes a therapeutic interview.
@@ -230,6 +951,27 @@ async function endConversation(conversationId) {
 
   if (conversation.status !== "active") {
     throw new Error("Conversation is not active");
+  }
+
+  // Prevent premature completion of the two-round protocol.
+  if (conversation.protocolVersion === RESEARCH_PROTOCOL_VERSION) {
+    if (
+      conversation.currentPhase !== INTERVIEW_PHASES.FINAL_FEEDBACK ||
+      !conversation.finalFeedback?.generatedAt
+    ) {
+      throw new Error("Research process is not complete");
+    }
+
+    const bothRoundsCompleted = [1, 2].every((roundNumber) =>
+      conversation.rounds?.some(
+        (round) =>
+          round.roundNumber === roundNumber && round.status === "completed",
+      ),
+    );
+
+    if (!bothRoundsCompleted) {
+      throw new Error("Both interview rounds must be completed");
+    }
   }
 
   const endedAt = new Date();
@@ -250,6 +992,9 @@ async function endConversation(conversationId) {
         endedAt,
         duration,
         status: "completed",
+        ...(conversation.protocolVersion === RESEARCH_PROTOCOL_VERSION && {
+          currentPhase: INTERVIEW_PHASES.COMPLETED,
+        }),
         analysisStatus: "pending",
         workflowStatus: "pending",
       },
@@ -273,10 +1018,184 @@ async function endConversation(conversationId) {
   return completedConversation;
 }
 
+/**
+ * Stores the UMUX questionnaire and advances
+ * the research process to the final feedback phase.
+ */ async function submitPostQuestionnaire(
+  conversationId,
+  answers,
+  experience,
+) {
+  if (!mongoose.isObjectIdOrHexString(conversationId)) {
+    throw new Error("Conversation not found");
+  }
+
+  const session = await mongoose.startSession();
+
+  let result;
+
+  try {
+    await session.withTransaction(async () => {
+      const conversation =
+        await Conversation.findById(conversationId).session(session);
+
+      if (!conversation || conversation.conversationType !== "human_to_ai") {
+        throw new Error("Conversation not found");
+      }
+
+      if (conversation.status !== "active") {
+        throw new Error("Conversation is not active");
+      }
+
+      if (!isTwoRoundResearchProtocol(conversation)) {
+        throw new Error("Invalid research protocol");
+      }
+
+      if (conversation.currentPhase !== "post_questionnaire") {
+        throw new Error("Questionnaire is not available");
+      }
+
+      const bothRoundsCompleted = [1, 2].every((roundNumber) =>
+        conversation.rounds?.some(
+          (round) =>
+            round.roundNumber === roundNumber && round.status === "completed",
+        ),
+      );
+
+      if (!bothRoundsCompleted) {
+        throw new Error("Both interview rounds must be completed");
+      }
+
+      const questionnaire = await questionnaireService.saveUMUX(
+        conversation,
+        answers,
+        experience,
+        session,
+      );
+
+      const updatedConversation = await Conversation.findOneAndUpdate(
+        {
+          _id: conversation._id,
+          status: "active",
+          currentPhase: "post_questionnaire",
+          __v: conversation.__v,
+        },
+        {
+          $set: {
+            currentPhase: "final_feedback",
+          },
+          $inc: {
+            __v: 1,
+          },
+        },
+        {
+          returnDocument: "after",
+          runValidators: true,
+          session,
+        },
+      );
+
+      if (!updatedConversation) {
+        throw new Error("Conversation changed. Please retry");
+      }
+
+      result = {
+        conversation: updatedConversation,
+        questionnaire,
+      };
+    });
+
+    return result;
+  } finally {
+    await session.endSession();
+  }
+}
+
+/**
+ * Generates and stores final feedback
+ * based on both interview rounds.
+ */
+async function generateFinalFeedback(conversationId) {
+  const conversation = await getConversationById(conversationId);
+
+  if (!conversation || conversation.conversationType !== "human_to_ai") {
+    throw new Error("Conversation not found");
+  }
+
+  if (conversation.protocolVersion !== RESEARCH_PROTOCOL_VERSION) {
+    throw new Error("Invalid research protocol");
+  }
+
+  if (conversation.status !== "active") {
+    throw new Error("Conversation is not active");
+  }
+
+  if (conversation.currentPhase !== INTERVIEW_PHASES.FINAL_FEEDBACK) {
+    throw new Error("Feedback generation is not available");
+  }
+
+  // Return existing feedback without generating it again.
+  if (conversation.finalFeedback?.generatedAt) {
+    return conversation;
+  }
+
+  const bothRoundsCompleted = [1, 2].every((roundNumber) =>
+    conversation.rounds?.some(
+      (round) =>
+        round.roundNumber === roundNumber && round.status === "completed",
+    ),
+  );
+
+  if (!bothRoundsCompleted) {
+    throw new Error("Both interview rounds must be completed");
+  }
+
+  // Generate final feedback.
+  const feedback = await feedbackService.generateFinalFeedback(conversation);
+
+  // Store the generated feedback.
+  const updatedConversation = await Conversation.findOneAndUpdate(
+    {
+      _id: conversation._id,
+      status: "active",
+      currentPhase: INTERVIEW_PHASES.FINAL_FEEDBACK,
+      __v: conversation.__v,
+    },
+    {
+      $set: {
+        finalFeedback: feedback,
+      },
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updatedConversation) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updatedConversation;
+}
+
 module.exports = {
   startConversation,
   getConversationById,
   sendMessage,
+  completeFirstRound,
+  submitSelfReflection,
+  generateIntermediateFeedback,
+  startSecondRound,
+  completeSecondRound,
+  abandonConversation,
   endConversation,
   getMinimumDuration,
+  submitPostQuestionnaire,
+  generateFinalFeedback,
+  submitPreSelfAssessment,
+  submitPostSelfAssessment,
 };

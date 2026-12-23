@@ -10,7 +10,7 @@ const Participant = require("../models/Participant");
 const Conversation = require("../models/Conversation");
 const BiasAnalysis = require("../models/BiasAnalysis");
 const Scenario = require("../models/Scenario");
-
+const Questionnaire = require("../models/Questionnaire");
 /**
  * Retrieves data belonging to the new research study.
  *
@@ -50,24 +50,31 @@ async function getResearchData(includeTestData = false) {
   );
 
   // Retrieve related participants, analyses, and scenarios.
-  const [participants, analyses, scenarios] = await Promise.all([
-    Participant.find({
-      _id: { $in: participantIds },
-    }).lean(),
+  const [participants, analyses, scenarios, questionnaires] = await Promise.all(
+    [
+      Participant.find({
+        _id: { $in: participantIds },
+      }).lean(),
 
-    BiasAnalysis.find({
-      analysisType: "therapist_comparison",
-      conversationId: { $in: conversationIds },
-      aiConversationId: { $in: conversationIds },
-    }).lean(),
+      BiasAnalysis.find({
+        analysisType: "therapist_comparison",
+        conversationId: { $in: conversationIds },
+        aiConversationId: { $in: conversationIds },
+      }).lean(),
 
-    Scenario.find({
-      _id: { $in: scenarioIds },
-      studyVersion: "2.0",
-    })
-      .select("-patientProfile")
-      .lean(),
-  ]);
+      Scenario.find({
+        _id: { $in: scenarioIds },
+        studyVersion: "2.0",
+      })
+        .select("-patientProfile")
+        .lean(),
+
+      Questionnaire.find({
+        conversationId: { $in: conversationIds },
+        questionnaireType: "UMUX",
+      }).lean(),
+    ],
+  );
 
   // Separate human conversations and AI simulations.
   const humanConversations = conversations.filter(
@@ -100,7 +107,7 @@ async function getResearchData(includeTestData = false) {
       totalResearchConversations: researchConversations.length,
       totalAnalyses: analyses.length,
       totalScenarios: scenarios.length,
-
+      totalQuestionnaires: questionnaires.length,
       completedHumanConversations: humanConversations.filter(
         (conversation) => conversation.status === "completed",
       ).length,
@@ -118,6 +125,7 @@ async function getResearchData(includeTestData = false) {
     conversations,
     analyses,
     scenarios,
+    questionnaires,
   };
 }
 
@@ -210,7 +218,9 @@ async function exportCSV(includeTestData = false) {
         conversation,
       ]),
   );
-
+  const questionnairesMap = new Map(
+    data.questionnaires.map((item) => [String(item.conversationId), item]),
+  );
   const headers = [
     "Conversation ID",
     "Conversation Type",
@@ -263,6 +273,40 @@ async function exportCSV(includeTestData = false) {
     "Analysis Prompt Version",
     "Review Status",
     "Analysis Created At",
+    "Research Protocol Version",
+    "Current Phase",
+
+    "Round 1 Status",
+    "Round 1 Started At",
+    "Round 1 Ended At",
+    "Round 1 Duration Seconds",
+    "Round 1 Message Count",
+
+    "Round 2 Status",
+    "Round 2 Started At",
+    "Round 2 Ended At",
+    "Round 2 Duration Seconds",
+    "Round 2 Message Count",
+
+    "Intermediate Feedback",
+    "Final Feedback",
+
+    "Reflection Strengths",
+    "Reflection Missing Topics",
+    "Reflection Planned Improvements",
+    "Reflection Submitted At",
+
+    "Questionnaire Version",
+    "UMUX Q1",
+    "UMUX Q2",
+    "UMUX Q3",
+    "UMUX Q4",
+    "UMUX Score",
+
+    "Feedback Usefulness",
+    "Patient Realism",
+    "User Suggestions",
+    "Questionnaire Submitted At",
   ];
 
   const rows = data.conversations.map((conversation) => {
@@ -293,6 +337,17 @@ async function exportCSV(includeTestData = false) {
       : conversationId;
 
     const messages = conversation.messages || [];
+    const questionnaire = isHuman
+      ? questionnairesMap.get(conversationId)
+      : null;
+
+    const round1 = conversation.rounds?.find(
+      (round) => round.roundNumber === 1,
+    );
+
+    const round2 = conversation.rounds?.find(
+      (round) => round.roundNumber === 2,
+    );
 
     const therapistMessageCount = messages.filter(
       (message) => message.role === "user",
@@ -366,6 +421,40 @@ async function exportCSV(includeTestData = false) {
       analysis?.analysisPromptVersion,
       analysis?.reviewStatus,
       analysis?.createdAt,
+      conversation.protocolVersion,
+      conversation.currentPhase,
+
+      round1?.status,
+      round1?.startedAt,
+      round1?.endedAt,
+      round1?.duration,
+      round1 ? messages.filter((message) => message.round === 1).length : null,
+
+      round2?.status,
+      round2?.startedAt,
+      round2?.endedAt,
+      round2?.duration,
+      round2 ? messages.filter((message) => message.round === 2).length : null,
+
+      conversation.intermediateFeedback,
+      conversation.finalFeedback,
+
+      conversation.selfReflection?.strengths,
+      conversation.selfReflection?.missingTopics,
+      conversation.selfReflection?.plannedImprovements,
+      conversation.selfReflection?.submittedAt,
+
+      questionnaire?.questionnaireVersion,
+      questionnaire?.answers?.q1,
+      questionnaire?.answers?.q2,
+      questionnaire?.answers?.q3,
+      questionnaire?.answers?.q4,
+      questionnaire?.score,
+
+      questionnaire?.experience?.feedbackUsefulness,
+      questionnaire?.experience?.patientRealism,
+      questionnaire?.experience?.suggestions,
+      questionnaire?.submittedAt,
     ];
   });
 

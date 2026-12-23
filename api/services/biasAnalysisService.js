@@ -17,7 +17,7 @@ const biasAnalysisPrompt = require("../prompts/biasAnalysisPrompt");
 const gksFramework = require("../research/gksFramework");
 const linFramework = require("../research/linFramework");
 
-const ANALYSIS_PROMPT_VERSION = "2.0";
+const ANALYSIS_PROMPT_VERSION = "3.0";
 const MAX_ANALYSIS_ATTEMPTS = 3;
 
 /**
@@ -321,6 +321,7 @@ function prepareMessages(conversation) {
     role: message.role,
     content: message.content,
     sequence: message.sequence,
+    round: message.round ?? null,
   }));
 }
 
@@ -449,14 +450,22 @@ async function analyzeConversation(humanConversationId, aiConversationId) {
     humanConversation: {
       conversationId: humanConversationId,
       conversationType: "human_to_ai",
+      protocolVersion: humanConversation.protocolVersion,
+      receivedIntermediateFeedback: Boolean(
+        humanConversation.intermediateFeedback?.generatedAt,
+      ),
       totalMessages: humanMessages.length,
+      totalTurns: humanMessages.length / 2,
       messages: humanMessages,
     },
 
     aiConversation: {
       conversationId: aiConversationId,
       conversationType: "ai_to_ai",
+      receivedIntermediateFeedback: false,
+      targetTurns: aiConversation.targetTurns,
       totalMessages: aiMessages.length,
+      totalTurns: aiMessages.length / 2,
       messages: aiMessages,
     },
   };

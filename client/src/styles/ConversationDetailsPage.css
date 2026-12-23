@@ -250,3 +250,76 @@
     gap: 8px;
   }
 }
+/* Interview rounds */
+
+.details-rounds-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.details-round-card {
+  padding: 20px;
+  background-color: #f5f8f7;
+  border: 1px solid #dce5e3;
+  border-radius: 12px;
+}
+
+.details-round-card h3 {
+  color: #26756e;
+  margin-top: 0;
+}
+
+/* Feedback sections */
+
+.details-feedback-summary {
+  padding: 18px;
+  background-color: #e7f3f0;
+  border-right: 4px solid #26756e;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.details-feedback-group {
+  padding: 18px;
+  margin-bottom: 15px;
+  background-color: #f5f8f7;
+  border-radius: 10px;
+}
+
+.details-feedback-group li {
+  line-height: 1.8;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+/* UMUX score */
+
+.details-umux-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 30px;
+  margin-bottom: 25px;
+  background-color: #e7f3f0;
+  border: 1px solid #c7e1dc;
+  border-radius: 14px;
+  color: #26756e;
+}
+
+.details-umux-score strong {
+  font-size: 38px;
+  direction: ltr;
+}
+
+@media (max-width: 600px) {
+  .details-rounds-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .details-umux-score strong {
+    font-size: 28px;
+  }
+}

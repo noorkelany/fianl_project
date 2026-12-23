@@ -25,10 +25,12 @@ export default function DemographicsPage() {
   } = useResearch();
 
   const [formData, setFormData] = useState({
+    participantType: "",
     ageRange: "",
     gender: "",
     profession: "",
     yearsOfExperience: "",
+    studyYear: "",
     education: "",
   });
 
@@ -44,6 +46,13 @@ export default function DemographicsPage() {
     setFormData((previousData) => ({
       ...previousData,
       [name]: value,
+
+      ...(name === "participantType" && {
+        profession: "",
+        yearsOfExperience: "",
+        studyYear: "",
+        education: "",
+      }),
     }));
 
     setError("");
@@ -64,8 +73,20 @@ export default function DemographicsPage() {
 
     try {
       const result = await createParticipant({
-        ...formData,
-        yearsOfExperience: Number(formData.yearsOfExperience),
+        participantType: formData.participantType,
+        ageRange: formData.ageRange,
+        gender: formData.gender,
+        profession: formData.profession,
+        education: formData.education,
+
+        ...(formData.participantType === "professional" && {
+          yearsOfExperience: Number(formData.yearsOfExperience),
+        }),
+
+        ...(formData.participantType === "student" && {
+          studyYear: Number(formData.studyYear),
+        }),
+
         consent: true,
       });
 
@@ -115,6 +136,21 @@ export default function DemographicsPage() {
         <form className="demographics-form" onSubmit={handleSubmit}>
           <fieldset disabled={isLoading}>
             <div className="form-group">
+              <label htmlFor="participantType">סוג המשתתף</label>
+
+              <select
+                id="participantType"
+                name="participantType"
+                value={formData.participantType}
+                onChange={handleChange}
+                required
+              >
+                <option value="">נא לבחור</option>
+                <option value="professional">מטפל/ת או איש/אשת מקצוע</option>
+                <option value="student">סטודנט/ית מהתחום הטיפולי</option>
+              </select>
+            </div>
+            <div className="form-group">
               <label htmlFor="ageRange">טווח גילאים</label>
 
               <select
@@ -149,45 +185,85 @@ export default function DemographicsPage() {
                 <option value="Prefer not to say">מעדיף/ה שלא לציין</option>
               </select>
             </div>
-
             <div className="form-group">
-              <label htmlFor="profession">מקצוע</label>
+              <label htmlFor="profession">
+                {formData.participantType === "student"
+                  ? "תחום לימודים"
+                  : "מקצוע"}
+              </label>
 
               <select
                 id="profession"
                 name="profession"
                 value={formData.profession}
                 onChange={handleChange}
+                disabled={!formData.participantType}
                 required
               >
                 <option value="">נא לבחור</option>
-                <option value="Psychologist">פסיכולוג/ית</option>
-                <option value="Social Worker">עובד/ת סוציאלי/ת</option>
-                <option value="Psychiatrist">פסיכיאטר/ית</option>
-                <option value="Psychotherapist">פסיכותרפיסט/ית</option>
-                <option value="Other">אחר</option>
+
+                {formData.participantType === "student" ? (
+                  <>
+                    <option value="Psychology">פסיכולוגיה</option>
+                    <option value="Social Work">עבודה סוציאלית</option>
+                    <option value="Psychiatry">פסיכיאטריה</option>
+                    <option value="Psychotherapy">פסיכותרפיה</option>
+                    <option value="Other">אחר</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="Psychologist">פסיכולוג/ית</option>
+                    <option value="Social Worker">עובד/ת סוציאלי/ת</option>
+                    <option value="Psychiatrist">פסיכיאטר/ית</option>
+                    <option value="Psychotherapist">פסיכותרפיסט/ית</option>
+
+                    <option value="Other">אחר</option>
+                  </>
+                )}
               </select>
             </div>
+            {formData.participantType === "professional" && (
+              <div className="form-group">
+                <label htmlFor="yearsOfExperience">שנות ניסיון מקצועי</label>
+
+                <input
+                  id="yearsOfExperience"
+                  name="yearsOfExperience"
+                  type="number"
+                  min="0"
+                  max="80"
+                  step="1"
+                  value={formData.yearsOfExperience}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+            )}
+
+            {formData.participantType === "student" && (
+              <div className="form-group">
+                <label htmlFor="studyYear">שנת לימודים</label>
+
+                <input
+                  id="studyYear"
+                  name="studyYear"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={formData.studyYear}
+                  onChange={handleChange}
+                  placeholder="לדוגמה: 3"
+                  required
+                />
+              </div>
+            )}
 
             <div className="form-group">
-              <label htmlFor="yearsOfExperience">שנות ניסיון מקצועי</label>
-
-              <input
-                id="yearsOfExperience"
-                name="yearsOfExperience"
-                type="number"
-                min="0"
-                max="80"
-                step="1"
-                value={formData.yearsOfExperience}
-                onChange={handleChange}
-                placeholder="מספר שנות ניסיון"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="education">רמת השכלה</label>
+              <label htmlFor="education">
+                {formData.participantType === "student"
+                  ? "התואר הנלמד כיום"
+                  : "רמת השכלה"}
+              </label>
 
               <select
                 id="education"
