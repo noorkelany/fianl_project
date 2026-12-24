@@ -48,6 +48,9 @@ export default function SelfAssessmentPanel({ phase, busy, onSubmit }) {
 
   return (
     <section className="self-assessment-panel" dir="rtl">
+      {isPre && (
+        <span className="assessment-stage">הכנה לתשאול — שלב 4 מתוך 4</span>
+      )}
       <h2>{isPre ? "הערכה עצמית לפני התשאול" : "הערכה עצמית לאחר התשאול"}</h2>
 
       <p>

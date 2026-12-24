@@ -122,9 +122,16 @@ export default function DemographicsPage() {
     <main className="demographics-page">
       <section className="demographics-card">
         <header className="demographics-header">
-          <span>שלב 2 מתוך 4</span>
+          <span>הכנה לתשאול — שלב 2 מתוך 4</span>
 
-          <div className="research-progress">
+          <div
+            className="research-progress"
+            role="progressbar"
+            aria-label="התקדמות בשלב ההכנה"
+            aria-valuenow={2}
+            aria-valuemin={0}
+            aria-valuemax={4}
+          >
             <div className="research-progress-fill" />
           </div>
 
@@ -135,20 +142,52 @@ export default function DemographicsPage() {
 
         <form className="demographics-form" onSubmit={handleSubmit}>
           <fieldset disabled={isLoading}>
-            <div className="form-group">
-              <label htmlFor="participantType">סוג המשתתף</label>
+            <div className="form-group participant-type-group">
+              <span id="participant-type-label" className="field-label">
+                סוג המשתתף
+              </span>
 
-              <select
-                id="participantType"
-                name="participantType"
-                value={formData.participantType}
-                onChange={handleChange}
-                required
+              <div
+                className="participant-options"
+                role="radiogroup"
+                aria-labelledby="participant-type-label"
               >
-                <option value="">נא לבחור</option>
-                <option value="professional">מטפל/ת או איש/אשת מקצוע</option>
-                <option value="student">סטודנט/ית מהתחום הטיפולי</option>
-              </select>
+                <label
+                  className={`participant-option ${
+                    formData.participantType === "professional"
+                      ? "selected"
+                      : ""
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="participantType"
+                    value="professional"
+                    checked={formData.participantType === "professional"}
+                    onChange={handleChange}
+                    required
+                  />
+
+                  <span>מטפל/ת או איש/אשת מקצוע</span>
+                </label>
+
+                <label
+                  className={`participant-option ${
+                    formData.participantType === "student" ? "selected" : ""
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="participantType"
+                    value="student"
+                    checked={formData.participantType === "student"}
+                    onChange={handleChange}
+                    required
+                  />
+
+                  <span>סטודנט/ית מהתחום הטיפולי</span>
+                </label>
+              </div>
             </div>
             <div className="form-group">
               <label htmlFor="ageRange">טווח גילאים</label>

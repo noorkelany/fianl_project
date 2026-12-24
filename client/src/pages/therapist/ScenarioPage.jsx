@@ -101,10 +101,17 @@ export default function ScenarioPage() {
     <main className="scenario-page">
       <section className="scenario-card">
         <div className="scenario-progress">
-          <p>שלב 3 מתוך 4</p>
+          <p>הכנה לתשאול — שלב 3 מתוך 4</p>
 
-          <div className="progress-track">
-            <div className="progress-fill"></div>
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-label="התקדמות בשלב ההכנה"
+            aria-valuenow={3}
+            aria-valuemin={0}
+            aria-valuemax={4}
+          >
+            <div className="progress-fill" />
           </div>
         </div>
 
@@ -113,8 +120,11 @@ export default function ScenarioPage() {
           <p>אנא קראו את המקרה לפני תחילת השיחה.</p>
         </header>
 
-        {loading && <p>טוען את המקרה הטיפולי...</p>}
-
+        {loading && (
+          <p className="scenario-loading" role="status">
+            טוען את המקרה הטיפולי...
+          </p>
+        )}
         {scenario && (
           <>
             <section className="scenario-description">
@@ -136,11 +146,13 @@ export default function ScenarioPage() {
         )}
 
         <button
-          className="start-chat-button"
+          className="primary-button start-chat-button"
           onClick={handleStartConversation}
           disabled={loading || starting || !scenario}
         >
-          {starting ? "מתחיל את השיחה..." : "התחלת השיחה"}
+          {starting ? "מכין את הסימולציה..." : "המשך להערכה עצמית מקדימה"}
+
+          {!starting && <span aria-hidden="true">←</span>}
         </button>
       </section>
     </main>

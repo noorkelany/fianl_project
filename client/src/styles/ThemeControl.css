@@ -1,0 +1,84 @@
+/* Theme switcher layout */
+
+.theme-switcher-shell {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 10px 20px;
+  direction: rtl;
+  background-color: var(--background-color);
+}
+
+/* Theme switcher container */
+
+.theme-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+
+  background-color: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: 30px;
+
+  box-shadow: var(--shadow-sm);
+}
+
+/* Theme options */
+
+.theme-option {
+  width: 38px;
+  height: 38px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: transparent;
+  color: var(--text-muted);
+
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.theme-option:hover {
+  background-color: var(--surface-muted);
+  color: var(--text-color);
+}
+
+/* Selected theme */
+
+.theme-option.active {
+  background-color: var(--accent-soft);
+  color: var(--text-color);
+  box-shadow: inset 0 0 0 1px var(--accent-color);
+}
+
+.theme-option:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 3px;
+}
+
+/* Responsive design */
+
+@media (max-width: 600px) {
+  .theme-switcher-shell {
+    padding: 8px 12px;
+  }
+
+  .theme-option {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-option {
+    transition: none;
+  }
+}

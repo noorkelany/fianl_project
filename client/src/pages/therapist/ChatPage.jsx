@@ -389,29 +389,54 @@ export default function ChatPage() {
     <main className="chat-page" dir="rtl">
       <section className="chat-container">
         <header className="chat-header">
-          <h1>AI Therapy Support</h1>
-          <p>
-            {isInterview && isTwoRound
-              ? `סבב ${currentRound} מתוך 2`
-              : "תהליך המחקר הטיפולי"}
-          </p>
+          <div className="chat-brand">
+            <span className="chat-logo" aria-hidden="true">
+              AI
+            </span>
+
+            <div>
+              <h1>AI Therapy Support</h1>
+
+              <p>
+                {isInterview && isTwoRound
+                  ? `סבב ${currentRound} מתוך 2`
+                  : "תהליך המחקר הטיפולי"}
+              </p>
+            </div>
+          </div>
         </header>
 
         {loading && <p className="chat-loading">טוען את השיחה...</p>}
 
         {isInterview && remainingSeconds !== null && (
           <section className="chat-timer">
-            <p>
-              {remainingSeconds === 0
-                ? "משך התשאול המומלץ הושג"
-                : "הזמן שנותר למשך התשאול המומלץ"}
-            </p>
+            <div className="timer-content">
+              <div>
+                <p>
+                  {remainingSeconds === 0
+                    ? "משך התשאול המומלץ הושג"
+                    : "הזמן שנותר למשך התשאול המומלץ"}
+                </p>
 
-            <strong className="chat-timer-value" dir="ltr">
-              {formatTimer(remainingSeconds)}
-            </strong>
+                <small>ניתן לסיים את הסבב גם לפני תום הזמן.</small>
+              </div>
 
-            <small>ניתן לסיים את הסבב גם לפני תום הזמן.</small>
+              <strong className="chat-timer-value" dir="ltr">
+                {formatTimer(remainingSeconds)}
+              </strong>
+            </div>
+
+            {minimumDuration > 0 && (
+              <progress
+                className="timer-progress"
+                max={minimumDuration}
+                value={Math.min(
+                  minimumDuration,
+                  Math.max(0, minimumDuration - remainingSeconds),
+                )}
+                aria-label="התקדמות במשך התשאול המומלץ"
+              />
+            )}
           </section>
         )}
 

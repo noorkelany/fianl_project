@@ -1,124 +1,189 @@
 /* Demographics page layout */
 
 .demographics-page {
-  min-height: 100vh;
   display: flex;
   justify-content: center;
-  align-items: center;
-  padding: 40px 20px;
+  padding: 24px 20px 48px;
 }
 
 .demographics-card {
   width: 100%;
-  max-width: 620px;
+  max-width: 780px;
   background-color: var(--surface-color);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
-  padding: 40px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+  border-radius: var(--radius-lg);
+  padding: 36px;
+  box-shadow: var(--shadow-sm);
 }
 
+/* Page header */
+
 .demographics-header {
-  text-align: center;
-  margin-bottom: 30px;
+  text-align: right;
+  margin-bottom: 28px;
 }
 
 .demographics-header span {
-  color: #718581;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .demographics-header h1 {
-  color: var(--primary-color);
-  margin-bottom: 12px;
+  color: var(--text-color);
+  font-size: 30px;
+  margin: 0 0 10px;
 }
 
 .demographics-header p {
-  color: #718581;
+  color: var(--text-muted);
   line-height: 1.6;
+  margin: 0;
 }
 
 /* Research progress */
 
-.research-progress {
+.demographics-page .research-progress {
   height: 6px;
   background-color: var(--border-color);
-  border-radius: 10px;
-  margin: 15px 0 25px;
+  border-radius: 20px;
+  margin: 12px 0 28px;
   overflow: hidden;
 }
 
-.research-progress-fill {
+.demographics-page .research-progress-fill {
   width: 50%;
   height: 100%;
-  background-color: var(--primary-color);
-  border-radius: 10px;
+  background-color: var(--accent-color);
+  border-radius: 20px;
 }
 
-/* Demographic form */
+/* Form layout */
 
 .demographics-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
 }
 
 .demographics-form fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 20px;
   border: none;
   padding: 0;
   margin: 0;
   min-width: 0;
 }
 
-.form-group {
+.demographics-form .form-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  min-width: 0;
 }
 
-.form-group label {
-  font-weight: bold;
-}
-
-.form-group input,
-.form-group select {
-  width: 100%;
-  padding: 13px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background-color: #ffffff;
+.demographics-form .form-group label,
+.demographics-form .field-label {
+  font-weight: 600;
+  font-size: 15px;
   color: var(--text-color);
 }
 
-.form-group input:focus,
-.form-group select:focus {
-  outline: 2px solid var(--primary-color);
-  outline-offset: 2px;
+/* Participant type */
+
+.participant-type-group {
+  grid-column: 1 / -1;
 }
 
-.form-error {
+.participant-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.participant-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 16px;
+  min-height: 76px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-muted);
+  cursor: pointer;
+}
+
+.participant-option.selected {
+  border-color: var(--accent-color);
+  background-color: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent-color);
+}
+
+.participant-option input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--primary-color);
+}
+
+/* Form controls */
+
+.demographics-form .form-group input:not([type="radio"]),
+.demographics-form .form-group select {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-color);
+  color: var(--text-color);
+}
+
+.demographics-form input:disabled,
+.demographics-form select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Error message */
+
+.demographics-form .form-error {
   color: var(--error-color);
-  background-color: #fff1f0;
-  padding: 12px;
-  border-radius: 8px;
+  background-color: var(--surface-muted);
+  border: 1px solid var(--error-color);
+  padding: 14px;
+  border-radius: var(--radius-sm);
   margin: 0;
 }
 
+/* Continue button */
+
 .demographics-form .primary-button {
   width: 100%;
+  min-height: 52px;
+  margin-top: 8px;
 }
 
 /* Responsive design */
 
 @media (max-width: 600px) {
   .demographics-page {
-    padding: 16px;
+    padding: 16px 12px;
   }
 
   .demographics-card {
-    padding: 24px;
+    padding: 24px 20px;
+  }
+
+  .demographics-form fieldset {
+    grid-template-columns: 1fr;
+  }
+
+  .participant-options {
+    grid-template-columns: 1fr;
+  }
+
+  .demographics-header h1 {
+    font-size: 25px;
   }
 }

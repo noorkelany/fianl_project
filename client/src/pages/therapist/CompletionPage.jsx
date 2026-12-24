@@ -26,8 +26,9 @@ export default function CompletionPage() {
   return (
     <main className="completion-page" dir="rtl">
       <section className="completion-card">
-        <div className="completion-icon">✓</div>
-
+        <div className="completion-icon" aria-hidden="true">
+          ✓
+        </div>
         <h1>תודה על השתתפותכם במחקר!</h1>
 
         <p className="completion-description">
@@ -49,7 +50,10 @@ export default function CompletionPage() {
           </section>
         )}
 
-        <button className="completion-button" onClick={handleReturnHome}>
+        <button
+          className="primary-button completion-button"
+          onClick={handleReturnHome}
+        >
           חזרה לדף הראשי
         </button>
       </section>

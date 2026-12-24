@@ -50,6 +50,7 @@ router.post("/", async (req, res) => {
       participantId: participant._id,
       participantCode: participant.participantCode,
       token,
+      participantType: participant.participantType,
     });
   } catch (error) {
     const validationErrors = [
