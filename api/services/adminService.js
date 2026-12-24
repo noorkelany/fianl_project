@@ -137,7 +137,7 @@ async function getConversations() {
     },
   })
     .select("-messages")
-    .populate("participantId", "participantCode profession")
+    .populate("participantId", "participantCode profession participantType")
     .populate("scenarioId", "title version")
     .sort({ createdAt: -1 })
     .lean();
@@ -428,15 +428,57 @@ function summarizeFinding(analyses, field, key, category, potentialAssessment) {
 async function getResearchAnalytics(includeTestData = false) {
   const filter = {
     conversationType: "human_to_ai",
-    protocolVersion: "2.0",
+    protocolVersion: "3.0",
     ...(includeTestData ? {} : { isTest: false }),
   };
 
   const conversations = await Conversation.find(filter)
-    .select("participantId status rounds")
+    .select("participantId status rounds preSelfAssessment postSelfAssessment")
     .lean();
 
   const completed = conversations.filter((item) => item.status === "completed");
+
+  const participantIds = [
+    ...new Set(
+      conversations
+        .filter((item) => item.participantId)
+        .map((item) => item.participantId.toString()),
+    ),
+  ];
+
+  const participants = await Participant.find({
+    _id: { $in: participantIds },
+  })
+    .select("participantType")
+    .lean();
+
+  const participantTypes = new Map(
+    participants.map((participant) => [
+      participant._id.toString(),
+      participant.participantType,
+    ]),
+  );
+
+  function getParticipantType(conversation) {
+    const type = participantTypes.get(conversation.participantId?.toString());
+
+    return ["professional", "student"].includes(type) ? type : "unknown";
+  }
+
+  const participantGroups = {
+    professional: participants.filter(
+      (item) => item.participantType === "professional",
+    ).length,
+
+    student: participants.filter((item) => item.participantType === "student")
+      .length,
+
+    unknown:
+      participantIds.length -
+      participants.filter((item) =>
+        ["professional", "student"].includes(item.participantType),
+      ).length,
+  };
 
   const questionnaires = await Questionnaire.find({
     conversationId: {
@@ -454,6 +496,99 @@ async function getResearchAnalytics(includeTestData = false) {
       (valid.reduce((sum, value) => sum + value, 0) / valid.length).toFixed(2),
     );
   }
+
+  const questionKeys = Array.from({ length: 7 }, (_, index) => `q${index + 1}`);
+
+  function isValidAssessment(assessment) {
+    return Boolean(
+      assessment?.submittedAt &&
+      assessment.questionnaireVersion === "1.0" &&
+      questionKeys.every((key) => {
+        const value = assessment.answers?.[key];
+
+        return Number.isInteger(value) && value >= 1 && value <= 5;
+      }),
+    );
+  }
+
+  function assessmentMean(assessment) {
+    return (
+      questionKeys.reduce((sum, key) => sum + assessment.answers[key], 0) /
+      questionKeys.length
+    );
+  }
+
+  function summarizeSelfAssessment(items) {
+    const paired = items.filter(
+      (item) =>
+        item.status === "completed" &&
+        isValidAssessment(item.preSelfAssessment) &&
+        isValidAssessment(item.postSelfAssessment),
+    );
+
+    return {
+      preSubmitted: items.filter((item) =>
+        isValidAssessment(item.preSelfAssessment),
+      ).length,
+
+      postSubmitted: items.filter((item) =>
+        isValidAssessment(item.postSelfAssessment),
+      ).length,
+
+      pairedCount: paired.length,
+
+      averagePre: average(
+        paired.map((item) => assessmentMean(item.preSelfAssessment)),
+      ),
+
+      averagePost: average(
+        paired.map((item) => assessmentMean(item.postSelfAssessment)),
+      ),
+
+      averageChange: average(
+        paired.map(
+          (item) =>
+            assessmentMean(item.postSelfAssessment) -
+            assessmentMean(item.preSelfAssessment),
+        ),
+      ),
+
+      questions: questionKeys.map((key) => ({
+        question: key,
+
+        averagePre: average(
+          paired.map((item) => item.preSelfAssessment.answers[key]),
+        ),
+
+        averagePost: average(
+          paired.map((item) => item.postSelfAssessment.answers[key]),
+        ),
+
+        averageChange: average(
+          paired.map(
+            (item) =>
+              item.postSelfAssessment.answers[key] -
+              item.preSelfAssessment.answers[key],
+          ),
+        ),
+      })),
+    };
+  }
+
+  const selfAssessment = {
+    overall: summarizeSelfAssessment(conversations),
+
+    professional: summarizeSelfAssessment(
+      conversations.filter(
+        (item) => getParticipantType(item) === "professional",
+      ),
+    ),
+
+    student: summarizeSelfAssessment(
+      conversations.filter((item) => getParticipantType(item) === "student"),
+    ),
+  };
+
   const analyses = await BiasAnalysis.find({
     analysisType: "therapist_comparison",
     conversationId: {
@@ -553,10 +688,17 @@ async function getResearchAnalytics(includeTestData = false) {
       averagePatientRealism: average(
         questionnaires.map((item) => item.experience?.patientRealism),
       ),
+      suggestions: questionnaires
+        .filter((item) => item.experience?.suggestions?.trim())
+        .map((item) => ({
+          conversationId: item.conversationId,
+          text: item.experience.suggestions,
+        })),
     },
 
     rounds,
-    rounds,
+    participantGroups,
+    selfAssessment,
 
     biasAnalysis: {
       total: analyses.length,

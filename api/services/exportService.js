@@ -160,11 +160,38 @@ function escapeCSV(value) {
   }
 
   // Prevent spreadsheet formula injection.
-  if (/^[\s]*[=+\-@]|^[\t\r\n]/.test(text)) {
+  if (typeof value !== "number" && /^[\s]*[=+\-@]|^[\t\r\n]/.test(text)) {
     text = "'" + text;
   }
 
   return `"${text.replace(/"/g, '""')}"`;
+}
+
+const SELF_ASSESSMENT_KEYS = Array.from(
+  { length: 7 },
+  (_, index) => `q${index + 1}`,
+);
+
+function getAssessmentValues(assessment) {
+  return SELF_ASSESSMENT_KEYS.map((key) => {
+    const value = assessment?.answers?.[key];
+
+    return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
+  });
+}
+
+function getAssessmentAverage(assessment) {
+  const values = getAssessmentValues(assessment);
+
+  if (
+    assessment?.questionnaireVersion !== "1.0" ||
+    !assessment?.submittedAt ||
+    values.includes(null)
+  ) {
+    return null;
+  }
+
+  return values.reduce((sum, value) => sum + value, 0) / 7;
 }
 
 /**
@@ -228,6 +255,8 @@ async function exportCSV(includeTestData = false) {
     "Source Human Conversation ID",
     "Linked AI Conversation ID",
     "Participant Code",
+    "Participant Type",
+    "Study Year",
     "Age Range",
     "Gender",
     "Profession",
@@ -307,12 +336,47 @@ async function exportCSV(includeTestData = false) {
     "Patient Realism",
     "User Suggestions",
     "Questionnaire Submitted At",
+    "PRE Assessment Version",
+    "PRE Submitted At",
+
+    ...SELF_ASSESSMENT_KEYS.map((key) => `PRE ${key.toUpperCase()}`),
+
+    "PRE Average",
+
+    "POST Assessment Version",
+    "POST Submitted At",
+
+    ...SELF_ASSESSMENT_KEYS.map((key) => `POST ${key.toUpperCase()}`),
+
+    "POST Average",
+
+    ...SELF_ASSESSMENT_KEYS.map((key) => `Change ${key.toUpperCase()}`),
+
+    "Average Change",
+    "Valid Assessment Pair",
   ];
 
   const rows = data.conversations.map((conversation) => {
     const conversationId = String(conversation._id);
 
     const isHuman = conversation.conversationType === "human_to_ai";
+
+    const preAssessment = isHuman ? conversation.preSelfAssessment : null;
+
+    const postAssessment = isHuman ? conversation.postSelfAssessment : null;
+
+    const preValues = getAssessmentValues(preAssessment);
+    const postValues = getAssessmentValues(postAssessment);
+
+    const preAverage = getAssessmentAverage(preAssessment);
+    const postAverage = getAssessmentAverage(postAssessment);
+
+    const validPair =
+      isHuman &&
+      conversation.protocolVersion === "3.0" &&
+      conversation.status === "completed" &&
+      preAverage !== null &&
+      postAverage !== null;
 
     const participant = participantsMap.get(String(conversation.participantId));
 
@@ -376,6 +440,8 @@ async function exportCSV(includeTestData = false) {
       sourceHumanConversationId,
       linkedAIConversationId,
       participant?.participantCode,
+      participant?.participantType,
+      participant?.studyYear,
       participant?.ageRange,
       participant?.gender,
       participant?.profession,
@@ -455,6 +521,23 @@ async function exportCSV(includeTestData = false) {
       questionnaire?.experience?.patientRealism,
       questionnaire?.experience?.suggestions,
       questionnaire?.submittedAt,
+      preAssessment?.questionnaireVersion,
+      preAssessment?.submittedAt,
+      ...preValues,
+      preAverage === null ? null : Number(preAverage.toFixed(2)),
+
+      postAssessment?.questionnaireVersion,
+      postAssessment?.submittedAt,
+      ...postValues,
+      postAverage === null ? null : Number(postAverage.toFixed(2)),
+
+      ...SELF_ASSESSMENT_KEYS.map((key, index) =>
+        validPair ? postValues[index] - preValues[index] : null,
+      ),
+
+      validPair ? Number((postAverage - preAverage).toFixed(2)) : null,
+
+      isHuman ? validPair : null,
     ];
   });
 
