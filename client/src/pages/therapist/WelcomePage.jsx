@@ -1,13 +1,40 @@
 /**
  * Welcome Page
  *
- * Introduces the simulated patient research
- * and collects the participant's informed consent.
+ * Introduces the research process and collects
+ * the participant's informed consent.
  */
 
 import { useNavigate } from "react-router-dom";
 import useResearch from "../../context/useResearch";
 import "../../styles/WelcomePage.css";
+
+const RESEARCH_STEPS = [
+  {
+    title: "היכרות עם המקרה",
+    description: "מילוי שאלון דמוגרפי וקריאת תיאור המקרה הטיפולי.",
+  },
+  {
+    title: "הערכה עצמית מקדימה",
+    description: "מילוי שאלון קצר לפני תחילת התשאול.",
+  },
+  {
+    title: "סבב תשאול ראשון",
+    description: "ניהול שיחה טיפולית עם המטופל המדומה.",
+  },
+  {
+    title: "משוב ביניים וסבב שני",
+    description: "קבלת המלצות מבוססות AI והמשך התשאול.",
+  },
+  {
+    title: "רפלקציה והערכה עצמית",
+    description: "בחינת ההתנסות ומילוי שאלון הערכה עצמית חוזר.",
+  },
+  {
+    title: "סיום המחקר",
+    description: "שאלון חוויית שימוש וקבלת משוב מסכם.",
+  },
+];
 
 export default function WelcomePage() {
   const navigate = useNavigate();
@@ -28,95 +55,121 @@ export default function WelcomePage() {
 
   return (
     <main className="welcome-page" dir="rtl">
-      <section className="welcome-card">
+      <div className="welcome-container">
         <header className="welcome-header">
-          <h1>מערכת סימולציה לתשאול טיפולי</h1>
-          <p>AI Therapy Simulation</p>
+          <div className="welcome-logo" aria-hidden="true">
+            AI
+          </div>
+
+          <div className="welcome-brand">
+            <span dir="ltr">AI Therapy Support</span>
+
+            <h1>מערכת סימולציה לתשאול טיפולי</h1>
+          </div>
         </header>
-        <section className="research-introduction">
-          <h2>ברוכים הבאים למחקר</h2>
 
-          <p>
-            המחקר עוסק בשימוש בבינה מלאכותית ליצירת סימולציות של שיחות טיפוליות,
-            במטרה לתרגל מיומנויות תשאול, לבחון את השימוש במשוב מבוסס בינה
-            מלאכותית ולהשוות בין דרכי התשאול של מטפלים אנושיים ומטפלי AI.
-          </p>
+        <div className="welcome-grid">
+          {/* Research introduction */}
 
-          <h3>מה כוללת ההשתתפות במחקר?</h3>
+          <section className="research-introduction">
+            <h2>ברוכים הבאים למחקר</h2>
 
-          <ol>
-            <li>מילוי שאלון דמוגרפי קצר.</li>
+            <p>
+              המחקר עוסק בשימוש בבינה מלאכותית ליצירת סימולציות של שיחות
+              טיפוליות, לתרגול מיומנויות תשאול, לבחינת משוב מבוסס AI ולהשוואה
+              בין דרכי התשאול של מטפלים אנושיים ומטפלי AI.
+            </p>
 
-            <li>קריאת תיאור מקרה טיפולי מדומה.</li>
+            <p>המחקר מיועד למטפלים, לאנשי מקצוע ולסטודנטים מהתחום הטיפולי.</p>
 
-            <li>ניהול סבב תשאול ראשון עם המטופל המדומה.</li>
+            <h3>תהליך ההשתתפות במחקר</h3>
 
-            <li>קבלת משוב והמלצות מבוססי AI להמשך התשאול.</li>
+            <ol className="research-steps">
+              {RESEARCH_STEPS.map((step, index) => (
+                <li className="research-step" key={step.title}>
+                  <span className="step-number">{index + 1}</span>
 
-            <li>המשך השיחה עם אותו מטופל בסבב השני.</li>
+                  <div className="step-content">
+                    <h4>{step.title}</h4>
+                    <p>{step.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
 
-            <li>מילוי רפלקציה עצמית על ההתנסות.</li>
+            <div className="research-timing">
+              <p>
+                במהלך השיחה אתם מתבקשים לפעול בתפקיד המטפל בהתאם לשיקול דעתכם
+                המקצועי.
+              </p>
 
-            <li>מילוי שאלון קצר להערכת חוויית השימוש במערכת.</li>
+              <p>
+                בכל סבב יוצג טיימר. ניתן לסיים את הסבב לפני תום הזמן המומלץ או
+                להפסיק את ההשתתפות בכל עת.
+              </p>
+            </div>
+          </section>
 
-            <li>קבלת משוב מסכם על שני סבבי התשאול.</li>
-          </ol>
+          {/* Research information and consent */}
 
-          <p>
-            במהלך השיחה אתם מתבקשים לפעול בתפקיד המטפל ולנהל את התשאול בהתאם
-            לשיקול דעתכם המקצועי.
-          </p>
+          <section className="research-information">
+            <h2>מידע חשוב למשתתפים</h2>
 
-          <p>
-            בכל סבב יוצג טיימר לניהול זמן השיחה. ניתן לסיים את הסבב לפני תום
-            הזמן המומלץ או להפסיק את ההשתתפות במחקר בכל עת.
-          </p>
-        </section>
+            <p className="information-description">
+              אנא קראו את המידע הבא לפני תחילת המחקר.
+            </p>
 
-        <section className="research-information">
-          <h3>מידע חשוב למשתתפים</h3>
+            <ul className="information-list">
+              <li>ההשתתפות במחקר היא מרצון. ניתן להפסיק את ההשתתפות בכל עת.</li>
 
-          <p>ההשתתפות במחקר היא מרצון. ניתן להפסיק את ההשתתפות בכל עת.</p>
+              <li>המטופל במערכת הוא דמות מדומה ואינו מטופל אמיתי.</li>
 
-          <p>המטופל במערכת הוא דמות מדומה ואינו מטופל אמיתי.</p>
+              <li>
+                המערכת מיועדת לצורכי מחקר ותרגול בלבד ואינה מיועדת למתן טיפול
+                רפואי או נפשי בפועל.
+              </li>
 
-          <p>
-            המערכת מיועדת לצורכי מחקר ותרגול בלבד ואינה מיועדת למתן טיפול רפואי
-            או נפשי בפועל.
-          </p>
+              <li>
+                תוכן השיחות, הנתונים הדמוגרפיים, תשובות השאלונים, הרפלקציה
+                העצמית והמשובים יישמרו לצורכי המחקר והניתוח ההשוואתי, הכולל
+                שימוש בכלי בינה מלאכותית.
+              </li>
 
-          <p>
-            תוכן השיחות, הנתונים הדמוגרפיים, תשובות השאלונים, הרפלקציה העצמית
-            והמשובים יישמרו לצורכי המחקר והניתוח ההשוואתי, הכולל שימוש בכלי בינה
-            מלאכותית.
-          </p>
+              <li>
+                המשובים מיועדים ללמידה ולתרגול בלבד ואינם מהווים הערכה מקצועית
+                מוסמכת או תחליף להדרכה קלינית.
+              </li>
 
-          <p>
-            המשובים המתקבלים במערכת מיועדים ללמידה ולתרגול בלבד ואינם מהווים
-            הערכה מקצועית מוסמכת או תחליף להדרכה קלינית.
-          </p>
+              <li>
+                אין להזין שמות, פרטים מזהים או מידע רפואי אישי של מטופלים
+                אמיתיים.
+              </li>
+            </ul>
 
-          <p>
-            אין להזין שמות, פרטים מזהים או מידע רפואי אישי של מטופלים אמיתיים.
-          </p>
-        </section>
+            <form className="welcome-consent-form" onSubmit={handleStart}>
+              <label className="consent-label">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  required
+                />
 
-        <form onSubmit={handleStart}>
-          <label className="consent-label">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(event) => setConsent(event.target.checked)}
-              required
-            />
-            קראתי את המידע ואני מסכים/ה להשתתף במחקר.
-          </label>
+                <span>קראתי את המידע ואני מסכים/ה להשתתף במחקר.</span>
+              </label>
 
-          <button type="submit" className="primary-button" disabled={!consent}>
-            התחלת המחקר
-          </button>
-        </form>
-      </section>
+              <button
+                type="submit"
+                className="primary-button welcome-start-button"
+                disabled={!consent}
+              >
+                התחלת המחקר
+                <span aria-hidden="true">←</span>
+              </button>
+            </form>
+          </section>
+        </div>
+      </div>
     </main>
   );
 }

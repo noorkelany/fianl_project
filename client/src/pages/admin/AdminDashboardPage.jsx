@@ -4,7 +4,14 @@
  * Displays research statistics, participants,
  * conversations, and bias analysis results.
  */
-
+import {
+  LayoutDashboard,
+  Users,
+  MessagesSquare,
+  ScanSearch,
+  FileDown,
+  ChartColumn,
+} from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import useAuth from "../../context/useAuth";
@@ -30,7 +37,7 @@ export default function AdminDashboardPage() {
   const [conversations, setConversations] = useState([]);
   const [analyses, setAnalyses] = useState([]);
 
-  const [activeTab, setActiveTab] = useState("conversations");
+  const [activeTab, setActiveTab] = useState("overview");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -357,7 +364,6 @@ export default function AdminDashboardPage() {
       setExporting(false);
     }
   }
-
   return (
     <main className="admin-dashboard" dir="rtl">
       {/* Dashboard header */}
@@ -369,481 +375,550 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="dashboard-admin">
-          <button
-            type="button"
-            className="dashboard-analytics-button"
-            onClick={() => navigate("/admin/analytics")}
-          >
-            ניתוח תוצאות המחקר
-          </button>
-
           <button className="dashboard-logout" onClick={handleLogout}>
             התנתקות
           </button>
         </div>
       </header>
 
-      <section className="dashboard-content">
-        {loading && <p className="dashboard-loading">טוען את נתוני המחקר...</p>}
+      <div className="dashboard-layout">
+        {/* Sidebar navigation */}
 
-        {error && (
-          <p className="dashboard-error" role="alert">
-            {error}
-          </p>
-        )}
+        <aside className="dashboard-sidebar">
+          <nav aria-label="תפריט מנהל המחקר">
+            {[
+              {
+                id: "overview",
+                label: "סקירה כללית",
+                Icon: LayoutDashboard,
+              },
+              {
+                id: "participants",
+                label: "משתתפים",
+                Icon: Users,
+              },
+              {
+                id: "conversations",
+                label: "שיחות המחקר",
+                Icon: MessagesSquare,
+              },
+              {
+                id: "analyses",
+                label: "ניתוחי הטיות",
+                Icon: ScanSearch,
+              },
+              {
+                id: "export",
+                label: "ייצוא נתונים",
+                Icon: FileDown,
+              },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`sidebar-button ${
+                  activeTab === item.id ? "active" : ""
+                }`}
+                aria-pressed={activeTab === item.id}
+                disabled={runningWorkflowId !== null}
+                onClick={() => changeTab(item.id)}
+              >
+                <item.Icon size={19} aria-hidden="true" />
+                {item.label}
+              </button>
+            ))}
 
-        {!loading && !error && statistics && (
-          <>
-            {/* Research statistics */}
+            <button
+              type="button"
+              className="sidebar-button"
+              disabled={runningWorkflowId !== null}
+              onClick={() => navigate("/admin/analytics")}
+            >
+              <ChartColumn size={19} aria-hidden="true" />
+              ניתוח תוצאות המחקר
+            </button>
+          </nav>
+        </aside>
 
-            <section className="dashboard-statistics">
-              <article className="stat-card">
-                <h3>משתתפים במחקר החדש</h3>
-                <strong>{statistics.participants.total}</strong>
-              </article>
+        {/* Main dashboard content */}
 
-              <article className="stat-card">
-                <h3>כלל השיחות</h3>
-                <strong>{statistics.conversations.total}</strong>
-              </article>
+        <section className="dashboard-content">
+          {loading && (
+            <p className="dashboard-loading">טוען את נתוני המחקר...</p>
+          )}
 
-              <article className="stat-card">
-                <h3>שיחות מטפלים אנושיים</h3>
-                <strong>{statistics.conversations.human}</strong>
-              </article>
+          {error && (
+            <p className="dashboard-error" role="alert">
+              {error}
+            </p>
+          )}
 
-              <article className="stat-card">
-                <h3>סימולציות מטפלי AI</h3>
-                <strong>{statistics.conversations.ai}</strong>
-              </article>
+          {!loading && !error && statistics && (
+            <>
+              {/* Overview section */}
 
-              <article className="stat-card">
-                <h3>שיחות אנושיות שהושלמו</h3>
-                <strong>{statistics.conversations.completedHuman}</strong>
-              </article>
+              {activeTab === "overview" && (
+                <section className="dashboard-overview">
+                  <h2>סקירה כללית</h2>
 
-              <article className="stat-card">
-                <h3>סימולציות AI שהושלמו</h3>
-                <strong>{statistics.conversations.completedAI}</strong>
-              </article>
-
-              <article className="stat-card">
-                <h3>שיחות פעילות</h3>
-                <strong>{statistics.conversations.active}</strong>
-              </article>
-
-              <article className="stat-card">
-                <h3>ניתוחים השוואתיים</h3>
-                <strong>{statistics.analyses.total}</strong>
-              </article>
-
-              <article className="stat-card">
-                <h3>ניתוחים הממתינים לבדיקה אנושית</h3>
-                <strong>{statistics.analyses.pendingReviews}</strong>
-              </article>
-
-              <article className="stat-card">
-                <h3>שיחות בדיקה</h3>
-                <strong>{statistics.conversations.test}</strong>
-              </article>
-
-              <article className="stat-card">
-                <h3>שיחות מחקר</h3>
-                <strong>{statistics.conversations.research}</strong>
-              </article>
-
-              <article className="stat-card">
-                <h3>שיחות שננטשו</h3>
-                <strong>{statistics.conversations.abandoned}</strong>
-              </article>
-            </section>
-            {/* Research data export */}
-            <section className="dashboard-export">
-              <div>
-                <h2>ייצוא נתוני המחקר</h2>
-
-                <p>הורדת נתוני המחקר לצורך ניתוח ועיבוד.</p>
-
-                <label className="export-test-option">
-                  <input
-                    type="checkbox"
-                    checked={includeTestData}
-                    disabled={exporting}
-                    onChange={(event) =>
-                      setIncludeTestData(event.target.checked)
-                    }
-                  />
-
-                  <span>כלול נתוני בדיקה</span>
-                </label>
-
-                {includeTestData && (
-                  <p className="export-test-warning">
-                    הקובץ המיוצא יכלול גם נתוני בדיקה.
+                  <p className="dashboard-notice">
+                    הנתונים כוללים שיחות מחקר ושיחות בדיקה.
                   </p>
-                )}
-              </div>
 
-              <div className="dashboard-export-buttons">
-                <button
-                  onClick={() => handleExport("csv")}
-                  disabled={exporting}
-                >
-                  {exporting ? "מייצא נתונים..." : "ייצוא CSV"}
-                </button>
-
-                <button
-                  onClick={() => handleExport("json")}
-                  disabled={exporting}
-                >
-                  {exporting ? "מייצא נתונים..." : "ייצוא JSON"}
-                </button>
-              </div>
-
-              {exportError && (
-                <p className="dashboard-error" role="alert">
-                  {exportError}
-                </p>
-              )}
-            </section>
-
-            {/* Navigation tabs */}
-
-            <nav className="dashboard-tabs">
-              <button
-                className={activeTab === "conversations" ? "active" : ""}
-                onClick={() => changeTab("conversations")}
-              >
-                שיחות המחקר
-              </button>
-
-              <button
-                className={activeTab === "participants" ? "active" : ""}
-                onClick={() => changeTab("participants")}
-              >
-                משתתפים
-              </button>
-
-              <button
-                className={activeTab === "analyses" ? "active" : ""}
-                onClick={() => changeTab("analyses")}
-              >
-                ניתוחי הטיות
-              </button>
-            </nav>
-
-            {/* Conversations section */}
-
-            {activeTab === "conversations" && (
-              <section className="dashboard-panel">
-                <h2>שיחות המחקר</h2>
-                {runningWorkflowId !== null && (
-                  <div className="dashboard-notice" role="status">
-                    <strong>תהליך המחקר מתבצע...</strong>
-
-                    {workflowProgress && (
-                      <>
-                        <p>
-                          סטטוס:{" "}
-                          {getWorkflowLabel(workflowProgress.workflowStatus)}
-                        </p>
-
-                        <p>
-                          סבבי סימולציה: {workflowProgress.completedTurns}
-                          {" מתוך "}
-                          {workflowProgress.targetTurns}
-                        </p>
-
-                        <progress
-                          value={workflowProgress.completedTurns}
-                          max={workflowProgress.targetTurns || 1}
-                        />
-                      </>
-                    )}
-
-                    <p>אין לסגור את הדף עד לסיום התהליך.</p>
+                  <div className="dashboard-statistics">
+                    {[
+                      {
+                        label: "משתתפים במחקר",
+                        value: statistics.participants.total,
+                      },
+                      {
+                        label: "שיחות אנושיות שהושלמו",
+                        value: statistics.conversations.completedHuman,
+                      },
+                      {
+                        label: "ניתוחים השוואתיים",
+                        value: statistics.analyses.total,
+                      },
+                      {
+                        label: "ממתינים לבדיקה אנושית",
+                        value: statistics.analyses.pendingReviews,
+                      },
+                    ].map((item) => (
+                      <article className="stat-card" key={item.label}>
+                        <h3>{item.label}</h3>
+                        <strong>{item.value}</strong>
+                      </article>
+                    ))}
                   </div>
-                )}
 
-                {workflowError && (
-                  <p className="dashboard-error" role="alert">
-                    {workflowError}
-                  </p>
-                )}
+                  <details className="dashboard-extra-statistics">
+                    <summary>סטטיסטיקות נוספות</summary>
 
-                {runningWorkflowId === null &&
-                  !workflowError &&
-                  workflowProgress?.workflowStatus === "completed" && (
-                    <p className="dashboard-notice" role="status">
-                      הסימולציה והניתוח ההשוואתי הושלמו בהצלחה.
+                    <div className="dashboard-statistics">
+                      {[
+                        ["כלל השיחות", statistics.conversations.total],
+                        [
+                          "שיחות מטפלים אנושיים",
+                          statistics.conversations.human,
+                        ],
+                        ["סימולציות AI", statistics.conversations.ai],
+                        [
+                          "סימולציות שהושלמו",
+                          statistics.conversations.completedAI,
+                        ],
+                        ["שיחות פעילות", statistics.conversations.active],
+                        ["שיחות שננטשו", statistics.conversations.abandoned],
+                        ["שיחות בדיקה", statistics.conversations.test],
+                        ["שיחות מחקר", statistics.conversations.research],
+                      ].map(([label, value]) => (
+                        <article className="stat-card" key={label}>
+                          <h3>{label}</h3>
+                          <strong>{value}</strong>
+                        </article>
+                      ))}
+                    </div>
+                  </details>
+                </section>
+              )}
+
+              {/* Research data export */}
+
+              {activeTab === "export" && (
+                <section className="dashboard-export">
+                  <div>
+                    <h2>ייצוא נתוני המחקר</h2>
+
+                    <p>הורדת נתוני המחקר לצורך ניתוח ועיבוד.</p>
+
+                    <label className="export-test-option">
+                      <input
+                        type="checkbox"
+                        checked={includeTestData}
+                        disabled={exporting}
+                        onChange={(event) =>
+                          setIncludeTestData(event.target.checked)
+                        }
+                      />
+
+                      <span>כלול נתוני בדיקה</span>
+                    </label>
+
+                    {includeTestData && (
+                      <p className="export-test-warning">
+                        הקובץ המיוצא יכלול גם נתוני בדיקה.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="dashboard-export-buttons">
+                    <button
+                      onClick={() => handleExport("csv")}
+                      disabled={exporting}
+                    >
+                      {exporting ? "מייצא נתונים..." : "ייצוא CSV"}
+                    </button>
+
+                    <button
+                      onClick={() => handleExport("json")}
+                      disabled={exporting}
+                    >
+                      {exporting ? "מייצא נתונים..." : "ייצוא JSON"}
+                    </button>
+                  </div>
+
+                  {exportError && (
+                    <p className="dashboard-error" role="alert">
+                      {exportError}
                     </p>
                   )}
-                <div className="dashboard-filters">
-                  <input
-                    type="search"
-                    aria-label="חיפוש שיחות"
-                    placeholder="חיפוש לפי משתתף או תרחיש..."
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                  <select
-                    aria-label="סינון לפי סטטוס"
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                  >
-                    <option value="all">כל הסטטוסים</option>
-                    <option value="active">פעילות</option>
-                    <option value="completed">הושלמו</option>
-                    <option value="abandoned">ננטשו</option>
-                  </select>
+                </section>
+              )}
 
-                  <select
-                    aria-label="סינון לפי סוג שיחה"
-                    value={typeFilter}
-                    onChange={(event) => setTypeFilter(event.target.value)}
-                  >
-                    <option value="all">כל סוגי השיחות</option>
-                    <option value="human_to_ai">מטפל אנושי</option>
-                    <option value="ai_to_ai">מטפל AI</option>
-                  </select>
-                </div>
+              {/* Conversations section */}
 
-                <div className="dashboard-table-wrapper">
-                  <table className="dashboard-table">
-                    <thead>
-                      <tr>
-                        <th>קוד משתתף</th>
-                        <th>סוג שיחה</th> <th>תרחיש</th>
-                        <th>סטטוס</th>
-                        <th>משך השיחה</th>
-                        <th>תאריך התחלה</th>
-                        <th>ניתוח הטיות</th>
-                        <th>פעולות</th>
-                      </tr>
-                    </thead>
+              {activeTab === "conversations" && (
+                <section className="dashboard-panel">
+                  <h2>שיחות המחקר</h2>
 
-                    <tbody>
-                      {filteredConversations.map((conversation) => {
-                        const analysis = findAnalysis(conversation._id);
+                  {runningWorkflowId !== null && (
+                    <div className="dashboard-notice" role="status">
+                      <strong>תהליך המחקר מתבצע...</strong>
 
-                        return (
-                          <tr key={conversation._id}>
-                            <td dir="ltr">
-                              {conversation.participantId?.participantCode ||
-                                "—"}
-                            </td>
+                      {workflowProgress && (
+                        <>
+                          <p>
+                            סטטוס:{" "}
+                            {getWorkflowLabel(workflowProgress.workflowStatus)}
+                          </p>
 
-                            <td>
-                              {getConversationTypeLabel(
-                                conversation.conversationType,
-                              )}
-                            </td>
-                            <td>{conversation.scenarioId?.title || "—"}</td>
+                          <p>
+                            סבבי סימולציה: {workflowProgress.completedTurns}
+                            {" מתוך "}
+                            {workflowProgress.targetTurns}
+                          </p>
 
-                            <td>
-                              <span
-                                className={`dashboard-status ${conversation.status}`}
-                              >
-                                {getStatusLabel(conversation.status)}
-                              </span>
-                            </td>
+                          <progress
+                            value={workflowProgress.completedTurns}
+                            max={workflowProgress.targetTurns || 1}
+                          />
+                        </>
+                      )}
 
-                            <td>{formatDuration(conversation.duration)}</td>
-
-                            <td>{formatDate(conversation.startedAt)}</td>
-
-                            <td>
-                              {conversation.conversationType === "ai_to_ai"
-                                ? "חלק מההשוואה"
-                                : analysis
-                                  ? "ניתוח הושלם"
-                                  : conversation.status === "completed"
-                                    ? getWorkflowLabel(
-                                        runningWorkflowId ===
-                                          conversation._id && workflowProgress
-                                          ? workflowProgress.workflowStatus
-                                          : conversation.workflowStatus ||
-                                              "pending",
-                                      )
-                                    : "לא זמין"}
-                            </td>
-
-                            <td>
-                              <div className="dashboard-actions">
-                                <button
-                                  onClick={() =>
-                                    navigate(
-                                      `/admin/conversations/${conversation._id}`,
-                                    )
-                                  }
-                                >
-                                  צפייה בשיחה
-                                </button>
-
-                                {conversation.conversationType ===
-                                  "human_to_ai" &&
-                                  conversation.status === "completed" &&
-                                  (analysis ? (
-                                    <button
-                                      disabled={runningWorkflowId !== null}
-                                      onClick={() =>
-                                        navigate(
-                                          `/admin/analyses/${conversation._id}`,
-                                        )
-                                      }
-                                    >
-                                      צפייה בתוצאות ההשוואה
-                                    </button>
-                                  ) : (
-                                    <button
-                                      disabled={runningWorkflowId !== null}
-                                      onClick={() =>
-                                        handleRunWorkflow(conversation._id)
-                                      }
-                                    >
-                                      {runningWorkflowId === conversation._id
-                                        ? "התהליך מתבצע..."
-                                        : "הפעלת סימולציה וניתוח"}
-                                    </button>
-                                  ))}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-
-                  {filteredConversations.length === 0 && (
-                    <p className="dashboard-empty">לא נמצאו שיחות.</p>
+                      <p>אין לסגור את הדף עד לסיום התהליך.</p>
+                    </div>
                   )}
-                </div>
-              </section>
-            )}
 
-            {/* Participants section */}
+                  {workflowError && (
+                    <p className="dashboard-error" role="alert">
+                      {workflowError}
+                    </p>
+                  )}
 
-            {activeTab === "participants" && (
-              <section className="dashboard-panel">
-                <h2>משתתפי המחקר</h2>
+                  {runningWorkflowId === null &&
+                    !workflowError &&
+                    workflowProgress?.workflowStatus === "completed" && (
+                      <p className="dashboard-notice" role="status">
+                        הסימולציה והניתוח ההשוואתי הושלמו בהצלחה.
+                      </p>
+                    )}
 
-                <div className="dashboard-filters">
-                  <input
-                    type="search"
-                    aria-label="חיפוש משתתפים"
-                    placeholder="חיפוש משתתף..."
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                </div>
+                  {/* Conversation filters */}
 
-                <div className="dashboard-table-wrapper">
-                  <table className="dashboard-table">
-                    <thead>
-                      <tr>
-                        <th>קוד משתתף</th>
-                        <th>טווח גילאים</th>
-                        <th>מגדר</th>
-                        <th>מקצוע</th>
-                        <th>שנות ניסיון</th>
-                        <th>השכלה</th>
-                        <th>תאריך הסכמה</th>
-                      </tr>
-                    </thead>
+                  <div className="dashboard-filters">
+                    <input
+                      type="search"
+                      aria-label="חיפוש שיחות"
+                      placeholder="חיפוש לפי משתתף או תרחיש..."
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                    />
 
-                    <tbody>
-                      {filteredParticipants.map((participant) => (
-                        <tr key={participant._id}>
-                          <td dir="ltr">{participant.participantCode}</td>
-                          <td>{participant.ageRange}</td>
-                          <td>{participant.gender}</td>
-                          <td>{participant.profession}</td>
-                          <td>{participant.yearsOfExperience}</td>
-                          <td>{participant.education}</td>
-                          <td>{formatDate(participant.consentAt)}</td>
+                    <select
+                      aria-label="סינון לפי סטטוס"
+                      value={statusFilter}
+                      onChange={(event) => setStatusFilter(event.target.value)}
+                    >
+                      <option value="all">כל הסטטוסים</option>
+                      <option value="active">פעילות</option>
+                      <option value="completed">הושלמו</option>
+                      <option value="abandoned">ננטשו</option>
+                    </select>
+
+                    <select
+                      aria-label="סינון לפי סוג שיחה"
+                      value={typeFilter}
+                      onChange={(event) => setTypeFilter(event.target.value)}
+                    >
+                      <option value="all">כל סוגי השיחות</option>
+                      <option value="human_to_ai">מטפל אנושי</option>
+                      <option value="ai_to_ai">מטפל AI</option>
+                    </select>
+                  </div>
+
+                  {/* Conversations table */}
+
+                  <div className="dashboard-table-wrapper">
+                    <table className="dashboard-table">
+                      <thead>
+                        <tr>
+                          <th>קוד משתתף</th>
+                          <th>סוג שיחה</th>
+                          <th>תרחיש</th>
+                          <th>סטטוס</th>
+                          <th>משך השיחה</th>
+                          <th>תאריך התחלה</th>
+                          <th>ניתוח הטיות</th>
+                          <th>פעולות</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
 
-                  {filteredParticipants.length === 0 && (
-                    <p className="dashboard-empty">לא נמצאו משתתפים.</p>
-                  )}
-                </div>
-              </section>
-            )}
+                      <tbody>
+                        {filteredConversations.map((conversation) => {
+                          const analysis = findAnalysis(conversation._id);
 
-            {/* Bias analyses section */}
+                          return (
+                            <tr key={conversation._id}>
+                              <td dir="ltr">
+                                {conversation.participantId?.participantCode ||
+                                  "—"}
+                              </td>
 
-            {activeTab === "analyses" && (
-              <section className="dashboard-panel">
-                <h2>ניתוחי הטיות</h2>
+                              <td>
+                                {getConversationTypeLabel(
+                                  conversation.conversationType,
+                                )}
+                              </td>
 
-                <p className="dashboard-notice">
-                  תוצאות הניתוח האוטומטי הן ממצאים ראשוניים הדורשים בדיקה
-                  אנושית.
-                </p>
+                              <td>{conversation.scenarioId?.title || "—"}</td>
 
-                <div className="dashboard-table-wrapper">
-                  <table className="dashboard-table">
-                    <thead>
-                      <tr>
-                        <th>מזהה שיחה</th>
-                        <th>מודל הניתוח</th>
-                        <th>גרסת Prompt</th>
-                        <th>סטטוס בדיקה</th>
-                        <th>תאריך ניתוח</th>
-                        <th>פעולות</th>
-                      </tr>
-                    </thead>
+                              <td>
+                                <span
+                                  className={`dashboard-status ${conversation.status}`}
+                                >
+                                  {getStatusLabel(conversation.status)}
+                                </span>
+                              </td>
 
-                    <tbody>
-                      {analyses.map((analysis) => {
-                        const conversationId =
-                          analysis.conversationId?._id ||
-                          analysis.conversationId;
+                              <td>{formatDuration(conversation.duration)}</td>
 
-                        return (
-                          <tr key={analysis._id}>
-                            <td dir="ltr">{conversationId || "—"}</td>
+                              <td>{formatDate(conversation.startedAt)}</td>
 
-                            <td>{analysis.analysisModel}</td>
+                              <td>
+                                {conversation.conversationType === "ai_to_ai"
+                                  ? "חלק מההשוואה"
+                                  : analysis
+                                    ? "ניתוח הושלם"
+                                    : conversation.status === "completed"
+                                      ? getWorkflowLabel(
+                                          runningWorkflowId ===
+                                            conversation._id && workflowProgress
+                                            ? workflowProgress.workflowStatus
+                                            : conversation.workflowStatus ||
+                                                "pending",
+                                        )
+                                      : "לא זמין"}
+                              </td>
 
-                            <td>{analysis.analysisPromptVersion}</td>
+                              <td>
+                                <div className="dashboard-actions">
+                                  <button
+                                    onClick={() =>
+                                      navigate(
+                                        `/admin/conversations/${conversation._id}`,
+                                      )
+                                    }
+                                  >
+                                    צפייה בשיחה
+                                  </button>
 
-                            <td>{getReviewLabel(analysis.reviewStatus)}</td>
+                                  {conversation.conversationType ===
+                                    "human_to_ai" &&
+                                    conversation.status === "completed" &&
+                                    (analysis ? (
+                                      <button
+                                        disabled={runningWorkflowId !== null}
+                                        onClick={() =>
+                                          navigate(
+                                            `/admin/analyses/${conversation._id}`,
+                                          )
+                                        }
+                                      >
+                                        צפייה בתוצאות ההשוואה
+                                      </button>
+                                    ) : (
+                                      <button
+                                        disabled={runningWorkflowId !== null}
+                                        onClick={() =>
+                                          handleRunWorkflow(conversation._id)
+                                        }
+                                      >
+                                        {runningWorkflowId === conversation._id
+                                          ? "התהליך מתבצע..."
+                                          : "הפעלת סימולציה וניתוח"}
+                                      </button>
+                                    ))}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
 
-                            <td>{formatDate(analysis.createdAt)}</td>
+                    {filteredConversations.length === 0 && (
+                      <p className="dashboard-empty">לא נמצאו שיחות.</p>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* Participants section */}
+
+              {activeTab === "participants" && (
+                <section className="dashboard-panel">
+                  <h2>משתתפי המחקר</h2>
+
+                  <div className="dashboard-filters">
+                    <input
+                      type="search"
+                      aria-label="חיפוש משתתפים"
+                      placeholder="חיפוש משתתף..."
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="dashboard-table-wrapper">
+                    <table className="dashboard-table">
+                      <thead>
+                        <tr>
+                          <th>קוד משתתף</th>
+                          <th>טווח גילאים</th>
+                          <th>מגדר</th>
+                          <th>סוג משתתף</th>
+                          <th>מקצוע / תחום לימודים</th>
+                          <th>ניסיון / שנת לימודים</th>
+                          <th>השכלה</th>
+                          <th>תאריך הסכמה</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {filteredParticipants.map((participant) => (
+                          <tr key={participant._id}>
+                            <td dir="ltr">{participant.participantCode}</td>
+
+                            <td>{participant.ageRange}</td>
+
+                            <td>{participant.gender}</td>
 
                             <td>
-                              <div className="dashboard-actions">
-                                <button
-                                  disabled={!conversationId}
-                                  onClick={() =>
-                                    navigate(
-                                      `/admin/analyses/${conversationId}`,
-                                    )
-                                  }
-                                >
-                                  צפייה בניתוח
-                                </button>
-                              </div>
+                              {participant.participantType === "student"
+                                ? "סטודנט/ית"
+                                : participant.participantType === "professional"
+                                  ? "מטפל/ת"
+                                  : "לא צוין"}
                             </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
 
-                  {analyses.length === 0 && (
-                    <p className="dashboard-empty">לא נמצאו ניתוחי הטיות.</p>
-                  )}
-                </div>
-              </section>
-            )}
-          </>
-        )}
-      </section>
+                            <td>{participant.profession}</td>
+
+                            <td>
+                              {participant.participantType === "student"
+                                ? participant.studyYear != null
+                                  ? `שנה ${participant.studyYear}`
+                                  : "—"
+                                : participant.yearsOfExperience != null
+                                  ? `${participant.yearsOfExperience} שנים`
+                                  : "—"}
+                            </td>
+
+                            <td>{participant.education}</td>
+
+                            <td>{formatDate(participant.consentAt)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+
+                    {filteredParticipants.length === 0 && (
+                      <p className="dashboard-empty">לא נמצאו משתתפים.</p>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* Bias analyses section */}
+
+              {activeTab === "analyses" && (
+                <section className="dashboard-panel">
+                  <h2>ניתוחי הטיות</h2>
+
+                  <p className="dashboard-notice">
+                    תוצאות הניתוח האוטומטי הן ממצאים ראשוניים הדורשים בדיקה
+                    אנושית.
+                  </p>
+
+                  <div className="dashboard-table-wrapper">
+                    <table className="dashboard-table">
+                      <thead>
+                        <tr>
+                          <th>מזהה שיחה</th>
+                          <th>מודל הניתוח</th>
+                          <th>גרסת Prompt</th>
+                          <th>סטטוס בדיקה</th>
+                          <th>תאריך ניתוח</th>
+                          <th>פעולות</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {analyses.map((analysis) => {
+                          const conversationId =
+                            analysis.conversationId?._id ||
+                            analysis.conversationId;
+
+                          return (
+                            <tr key={analysis._id}>
+                              <td dir="ltr">{conversationId || "—"}</td>
+
+                              <td>{analysis.analysisModel}</td>
+
+                              <td>{analysis.analysisPromptVersion}</td>
+
+                              <td>{getReviewLabel(analysis.reviewStatus)}</td>
+
+                              <td>{formatDate(analysis.createdAt)}</td>
+
+                              <td>
+                                <div className="dashboard-actions">
+                                  <button
+                                    disabled={!conversationId}
+                                    onClick={() =>
+                                      navigate(
+                                        `/admin/analyses/${conversationId}`,
+                                      )
+                                    }
+                                  >
+                                    צפייה בניתוח
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+
+                    {analyses.length === 0 && (
+                      <p className="dashboard-empty">לא נמצאו ניתוחי הטיות.</p>
+                    )}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

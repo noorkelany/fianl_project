@@ -36,6 +36,7 @@ export default function ConversationDetailsPage() {
   const [workflowError, setWorkflowError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [activeTab, setActiveTab] = useState("overview");
 
   /**
    * Loads the selected conversation and its research workflow.
@@ -46,6 +47,7 @@ export default function ConversationDetailsPage() {
     async function loadConversation() {
       try {
         setLoading(true);
+        setActiveTab("overview");
         setError("");
         setConversation(null);
         setWorkflow(null);
@@ -222,6 +224,29 @@ export default function ConversationDetailsPage() {
 
   const aiConversationId = workflow?.aiConversationId;
 
+  const hasAssessment =
+    isHumanConversation &&
+    (conversation?.protocolVersion === "3.0" ||
+      preAssessment ||
+      postAssessment);
+
+  const hasFeedback =
+    conversation?.intermediateFeedback?.generatedAt ||
+    conversation?.finalFeedback?.generatedAt ||
+    reflection?.submittedAt;
+
+  const detailTabs = [
+    { id: "overview", label: "סקירה כללית" },
+    { id: "dialogue", label: "תוכן השיחה" },
+    ...(isHumanConversation
+      ? [
+          { id: "assessment", label: "הערכה עצמית" },
+          { id: "feedback", label: "משובים ורפלקציה" },
+          { id: "experience", label: "חוויית השימוש" },
+        ]
+      : []),
+  ];
+
   return (
     <main className="conversation-details-page" dir="rtl">
       {/* Page header */}
@@ -251,553 +276,632 @@ export default function ConversationDetailsPage() {
 
         {!loading && !error && conversation && (
           <>
-            {/* Participant information */}
+            <div className="details-toolbar">
+              <nav className="details-tabs" aria-label="חלקי פרטי השיחה">
+                {detailTabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={activeTab === tab.id ? "active" : ""}
+                    aria-pressed={activeTab === tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </nav>
+              {/* Comparative bias analysis navigation */}
 
-            {isHumanConversation && (
-              <section className="details-card">
-                <h2>פרטי המשתתף</h2>
-
-                <div className="details-grid">
-                  <div>
-                    <span>קוד משתתף</span>
-                    <strong dir="ltr">
-                      {participant?.participantCode || "—"}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>סוג המשתתף</span>
-
-                    <strong>
-                      {participant?.participantType === "student"
-                        ? "סטודנט/ית"
-                        : participant?.participantType === "professional"
-                          ? "מטפל/ת מקצועי/ת"
-                          : "לא מוגדר"}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>טווח גילאים</span>
-                    <strong>{participant?.ageRange || "—"}</strong>
-                  </div>
-
-                  <div>
-                    <span>מגדר</span>
-                    <strong>{participant?.gender || "—"}</strong>
-                  </div>
-
-                  <div>
-                    <span>
-                      {participant?.participantType === "student"
-                        ? "תחום לימודים"
-                        : "מקצוע"}
-                    </span>
-                    <strong>{participant?.profession || "—"}</strong>
-                  </div>
-
-                  <div>
-                    <span>
-                      {participant?.participantType === "student"
-                        ? "שנת לימודים"
-                        : "שנות ניסיון"}
-                    </span>
-
-                    <strong>
-                      {participant?.participantType === "student"
-                        ? (participant?.studyYear ?? "—")
-                        : (participant?.yearsOfExperience ?? "—")}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>השכלה</span>
-                    <strong>{participant?.education || "—"}</strong>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {/* AI simulation information */}
-
-            {isAIConversation && (
-              <section className="details-card">
-                <h2>סימולציית מטפל AI</h2>
-
-                <p>
-                  שיחה זו נוצרה באמצעות סימולציה בין מטפל המבוסס על בינה
-                  מלאכותית לבין מטופל מדומה.
-                </p>
-
-                <p>השיחה אינה מייצגת משתתף אנושי במחקר.</p>
-              </section>
-            )}
-
-            {/* Conversation information */}
-
-            <section className="details-card">
-              <h2>מידע על השיחה</h2>
-
-              <div className="details-grid">
-                <div>
-                  <span>מזהה שיחה</span>
-                  <strong dir="ltr">{conversation._id}</strong>
-                </div>
-
-                <div>
-                  <span>סוג שיחה</span>
-                  <strong>
-                    {getConversationTypeLabel(conversation.conversationType)}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>סוג נתונים</span>
-                  <strong>
-                    {conversation.isTest === false
-                      ? "נתוני מחקר"
-                      : "נתוני בדיקה"}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>סטטוס</span>
-                  <strong>{getStatusLabel(conversation.status)}</strong>
-                </div>
-
-                <div>
-                  <span>זמן התחלה</span>
-                  <strong>{formatDate(conversation.startedAt)}</strong>
-                </div>
-
-                <div>
-                  <span>זמן סיום</span>
-                  <strong>{formatDate(conversation.endedAt)}</strong>
-                </div>
-
-                <div>
-                  <span>משך השיחה</span>
-                  <strong>{formatDuration(conversation.duration)}</strong>
-                </div>
-
-                <div>
-                  <span>מספר הודעות</span>
-                  <strong>{messages.length}</strong>
-                </div>
-
-                <div>
-                  <span>מספר הודעות המטפל</span>
-                  <strong>
-                    {
-                      messages.filter((message) => message.role === "user")
-                        .length
+              {workflow?.workflowStatus === "completed" &&
+                workflow?.analysisId &&
+                humanConversationId && (
+                  <button
+                    className="details-analysis-button"
+                    onClick={() =>
+                      navigate(`/admin/analyses/${humanConversationId}`)
                     }
-                  </strong>
-                </div>
-
-                <div>
-                  <span>מספר תשובות המטופל</span>
-                  <strong>
-                    {
-                      messages.filter((message) => message.role === "assistant")
-                        .length
-                    }
-                  </strong>
-                </div>
-
-                <div>
-                  <span>מודל AI</span>
-                  <strong>{conversation.model || "—"}</strong>
-                </div>
-
-                <div>
-                  <span>גרסת Prompt המטופל</span>
-                  <strong>{conversation.patientPromptVersion || "—"}</strong>
-                </div>
-
-                {isAIConversation && (
-                  <div>
-                    <span>גרסת Prompt המטפל</span>
-                    <strong>
-                      {conversation.therapistPromptVersion || "—"}
-                    </strong>
-                  </div>
+                  >
+                    מעבר לתוצאות ההשוואה וניתוח ההטיות
+                  </button>
                 )}
-              </div>
-            </section>
+            </div>
 
-            {/* Research scenario */}
+            {activeTab === "overview" && (
+              <div className="details-pane details-overview">
+                {/* Conversation information */}
 
-            <section className="details-card">
-              <h2>התרחיש הטיפולי</h2>
+                <section className="details-card details-metadata-card">
+                  <h2>מידע על השיחה</h2>
 
-              {scenario ? (
-                <>
-                  <h3>{scenario.title}</h3>
-
-                  <p>{scenario.description}</p>
-
-                  <h3>הנחיות לתשאול</h3>
-
-                  <p>{scenario.instructions}</p>
-
-                  <small>
-                    גרסת תרחיש:{" "}
-                    {conversation.scenarioVersion ?? scenario.version ?? "—"}
-                  </small>
-                </>
-              ) : (
-                <p>פרטי התרחיש אינם זמינים.</p>
-              )}
-            </section>
-
-            {/* Linked research conversations */}
-
-            {(isHumanConversation || isAIConversation) && (
-              <section className="details-card">
-                <h2>השוואת שיחות המחקר</h2>
-
-                {workflowError && (
-                  <p className="details-error" role="alert">
-                    {workflowError}
-                  </p>
-                )}
-
-                {workflow && (
                   <div className="details-grid">
                     <div>
-                      <span>סטטוס התהליך</span>
+                      <span>מזהה שיחה</span>
+                      <strong dir="ltr">{conversation._id}</strong>
+                    </div>
+
+                    <div>
+                      <span>סוג שיחה</span>
                       <strong>
-                        {getWorkflowLabel(workflow.workflowStatus)}
+                        {getConversationTypeLabel(
+                          conversation.conversationType,
+                        )}
                       </strong>
                     </div>
 
                     <div>
-                      <span>סבבי סימולציה</span>
+                      <span>סוג נתונים</span>
                       <strong>
-                        {workflow.completedTurns} מתוך {workflow.targetTurns}
+                        {conversation.isTest === false
+                          ? "נתוני מחקר"
+                          : "נתוני בדיקה"}
                       </strong>
                     </div>
-                  </div>
-                )}
 
-                {isHumanConversation && aiConversationId && (
-                  <button
-                    className="details-analysis-button"
-                    onClick={() =>
-                      navigate(`/admin/conversations/${aiConversationId}`)
-                    }
-                  >
-                    צפייה בשיחת מטפל AI
-                  </button>
-                )}
+                    <div>
+                      <span>סטטוס</span>
+                      <strong>{getStatusLabel(conversation.status)}</strong>
+                    </div>
 
-                {isAIConversation && humanConversationId && (
-                  <button
-                    className="details-analysis-button"
-                    onClick={() =>
-                      navigate(`/admin/conversations/${humanConversationId}`)
-                    }
-                  >
-                    צפייה בשיחת המטפל האנושי
-                  </button>
-                )}
+                    <div>
+                      <span>זמן התחלה</span>
+                      <strong>{formatDate(conversation.startedAt)}</strong>
+                    </div>
 
-                {isHumanConversation && !aiConversationId && !workflowError && (
-                  <p>
-                    {conversation.status === "completed"
-                      ? "טרם נוצרה סימולציית AI. ניתן להפעיל אותה מממשק המנהל."
-                      : "יש להשלים את השיחה לפני הפעלת הסימולציה."}
-                  </p>
-                )}
+                    <div>
+                      <span>זמן סיום</span>
+                      <strong>{formatDate(conversation.endedAt)}</strong>
+                    </div>
 
-                {isAIConversation && !humanConversationId && (
-                  <p>לא משויכת לשיחה זו שיחת מטפל אנושי.</p>
-                )}
-              </section>
-            )}
+                    <div>
+                      <span>משך השיחה</span>
+                      <strong>{formatDuration(conversation.duration)}</strong>
+                    </div>
 
-            {/* Interview rounds */}
+                    <div>
+                      <span>מספר הודעות</span>
+                      <strong>{messages.length}</strong>
+                    </div>
 
-            {isHumanConversation && rounds.length > 0 && (
-              <section className="details-card">
-                <h2>סבבי התשאול</h2>
+                    <div>
+                      <span>מספר הודעות המטפל</span>
+                      <strong>
+                        {
+                          messages.filter((message) => message.role === "user")
+                            .length
+                        }
+                      </strong>
+                    </div>
 
-                <div className="details-rounds-grid">
-                  {rounds.map((round) => (
-                    <div className="details-round-card" key={round.roundNumber}>
-                      <h3>סבב {round.roundNumber}</h3>
-
-                      <p>
-                        סטטוס:{" "}
-                        {round.status === "pending"
-                          ? "טרם התחיל"
-                          : getStatusLabel(round.status)}
-                      </p>
-
-                      <p>התחלה: {formatDate(round.startedAt)}</p>
-
-                      <p>סיום: {formatDate(round.endedAt)}</p>
-
-                      <p>משך: {formatDuration(round.duration)}</p>
-
-                      <p>
-                        מספר הודעות:{" "}
+                    <div>
+                      <span>מספר תשובות המטופל</span>
+                      <strong>
                         {
                           messages.filter(
-                            (message) => message.round === round.roundNumber,
+                            (message) => message.role === "assistant",
                           ).length
                         }
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Intermediate and final feedback */}
-
-            {isHumanConversation &&
-              [
-                {
-                  title: "משוב ביניים",
-                  feedback: conversation.intermediateFeedback,
-                },
-                {
-                  title: "משוב סופי והשוואה בין הסבבים",
-                  feedback: conversation.finalFeedback,
-                },
-              ].map(({ title, feedback }) =>
-                feedback?.generatedAt ? (
-                  <section className="details-card" key={title}>
-                    <h2>{title}</h2>
-
-                    <p className="details-feedback-summary">
-                      {feedback.summary}
-                    </p>
-
-                    {[
-                      { label: "חוזקות", items: feedback.strengths },
-                      { label: "נקודות לשיפור", items: feedback.improvements },
-                      {
-                        label: "שאלות מומלצות",
-                        items: feedback.suggestedQuestions,
-                      },
-                    ].map(({ label, items }) => (
-                      <div className="details-feedback-group" key={label}>
-                        <h3>{label}</h3>
-
-                        <ul>
-                          {(items || []).map((item, index) => (
-                            <li key={index}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-
-                    <small>
-                      מודל: {feedback.model} | גרסת Prompt:{" "}
-                      {feedback.promptVersion}
-                    </small>
-                  </section>
-                ) : null,
-              )}
-
-            {/* Self-reflection */}
-
-            {isHumanConversation && reflection?.submittedAt && (
-              <section className="details-card">
-                <h2>רפלקציה עצמית</h2>
-
-                <h3>חוזקות</h3>
-                <p>{reflection.strengths}</p>
-
-                <h3>נושאים הדורשים בירור נוסף</h3>
-                <p>{reflection.missingTopics}</p>
-
-                <h3>שיפורים מתוכננים</h3>
-                <p>{reflection.plannedImprovements}</p>
-
-                <small>מועד מילוי: {formatDate(reflection.submittedAt)}</small>
-              </section>
-            )}
-            {/* PRE and POST self-assessments */}
-
-            {isHumanConversation &&
-              (conversation.protocolVersion === "3.0" ||
-                preAssessment ||
-                postAssessment) && (
-                <section className="details-card">
-                  <h2>הערכה עצמית – PRE / POST</h2>
-
-                  <p>תשובות המשתתף בסולם 1–5.</p>
-
-                  <div className="details-assessment-wrapper">
-                    <table className="details-assessment-table">
-                      <thead>
-                        <tr>
-                          <th>מדד</th>
-                          <th>PRE</th>
-                          <th>POST</th>
-                          <th>שינוי</th>
-                        </tr>
-                      </thead>
-
-                      <tbody>
-                        {ASSESSMENT_QUESTIONS.map((question, index) => {
-                          const key = `q${index + 1}`;
-
-                          const pre = preAssessment?.answers?.[key];
-                          const post = postAssessment?.answers?.[key];
-
-                          const hasBoth =
-                            Number.isInteger(pre) &&
-                            Number.isInteger(post) &&
-                            pre >= 1 &&
-                            pre <= 5 &&
-                            post >= 1 &&
-                            post <= 5 &&
-                            preAssessment.questionnaireVersion ===
-                              postAssessment.questionnaireVersion;
-
-                          const change = hasBoth ? post - pre : null;
-
-                          return (
-                            <tr key={key}>
-                              <td>{question}</td>
-                              <td>{pre ?? "—"}</td>
-                              <td>{post ?? "—"}</td>
-
-                              <td dir="ltr">
-                                {change === null
-                                  ? "—"
-                                  : `${change > 0 ? "+" : ""}${change}`}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <p>
-                    מועד מילוי PRE: {formatDate(preAssessment?.submittedAt)}
-                  </p>
-
-                  <p>
-                    מועד מילוי POST: {formatDate(postAssessment?.submittedAt)}
-                  </p>
-
-                  <small>הנתונים משקפים את הערכתו העצמית של המשתתף.</small>
-                </section>
-              )}
-            {/* UMUX questionnaire */}
-
-            {isHumanConversation && questionnaire && (
-              <section className="details-card">
-                <h2>שאלון חוויית השימוש</h2>
-
-                <div className="details-umux-score">
-                  <span>ציון UMUX</span>
-                  <strong>
-                    {Number.isFinite(questionnaire.score)
-                      ? questionnaire.score.toFixed(1)
-                      : "—"}{" "}
-                    / 100
-                  </strong>
-                </div>
-
-                <div className="details-grid">
-                  {[1, 2, 3, 4].map((number) => (
-                    <div key={number}>
-                      <span>סעיף UMUX {number}</span>
-                      <strong>
-                        {questionnaire.answers?.[`q${number}`] ?? "—"} / 7
                       </strong>
                     </div>
-                  ))}
-                </div>
 
-                {questionnaire.experience && (
-                  <>
-                    <h3>הערכה נוספת של חוויית המשתמש</h3>
+                    <div>
+                      <span>מודל AI</span>
+                      <strong>{conversation.model || "—"}</strong>
+                    </div>
+
+                    <div>
+                      <span>גרסת Prompt המטופל</span>
+                      <strong>
+                        {conversation.patientPromptVersion || "—"}
+                      </strong>
+                    </div>
+
+                    {isAIConversation && (
+                      <div>
+                        <span>גרסת Prompt המטפל</span>
+                        <strong>
+                          {conversation.therapistPromptVersion || "—"}
+                        </strong>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {/* Participant information */}
+
+                {isHumanConversation && (
+                  <section className="details-card details-participant-card">
+                    <h2>פרטי המשתתף</h2>
 
                     <div className="details-grid">
                       <div>
-                        <span>תרומת משוב ה-AI</span>
-                        <strong>
-                          {questionnaire.experience.feedbackUsefulness ?? "—"} /
-                          7
+                        <span>קוד משתתף</span>
+                        <strong dir="ltr">
+                          {participant?.participantCode || "—"}
                         </strong>
                       </div>
 
                       <div>
-                        <span>מציאותיות המטופל המדומה</span>
+                        <span>סוג המשתתף</span>
+
                         <strong>
-                          {questionnaire.experience.patientRealism ?? "—"} / 7
+                          {participant?.participantType === "student"
+                            ? "סטודנט/ית"
+                            : participant?.participantType === "professional"
+                              ? "מטפל/ת מקצועי/ת"
+                              : "לא מוגדר"}
                         </strong>
                       </div>
+
+                      <div>
+                        <span>טווח גילאים</span>
+                        <strong>{participant?.ageRange || "—"}</strong>
+                      </div>
+
+                      <div>
+                        <span>מגדר</span>
+                        <strong>{participant?.gender || "—"}</strong>
+                      </div>
+
+                      <div>
+                        <span>
+                          {participant?.participantType === "student"
+                            ? "תחום לימודים"
+                            : "מקצוע"}
+                        </span>
+                        <strong>{participant?.profession || "—"}</strong>
+                      </div>
+
+                      <div>
+                        <span>
+                          {participant?.participantType === "student"
+                            ? "שנת לימודים"
+                            : "שנות ניסיון"}
+                        </span>
+
+                        <strong>
+                          {participant?.participantType === "student"
+                            ? (participant?.studyYear ?? "—")
+                            : (participant?.yearsOfExperience ?? "—")}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>השכלה</span>
+                        <strong>{participant?.education || "—"}</strong>
+                      </div>
                     </div>
+                  </section>
+                )}
 
-                    <h3>הצעות לשיפור</h3>
+                {/* AI simulation information */}
 
-                    <p className="details-feedback-summary">
-                      {questionnaire.experience.suggestions ||
-                        "לא נכתבו הצעות לשיפור."}
+                {isAIConversation && (
+                  <section className="details-card details-participant-card">
+                    <h2>סימולציית מטפל AI</h2>
+
+                    <p>
+                      שיחה זו נוצרה באמצעות סימולציה בין מטפל המבוסס על בינה
+                      מלאכותית לבין מטופל מדומה.
                     </p>
-                  </>
+
+                    <p>השיחה אינה מייצגת משתתף אנושי במחקר.</p>
+                  </section>
                 )}
 
-                <small>
-                  מועד מילוי: {formatDate(questionnaire.submittedAt)}
-                </small>
-              </section>
+                {/* Research scenario */}
+
+                <section className="details-card details-scenario-card">
+                  <h2>התרחיש הטיפולי</h2>
+
+                  {scenario ? (
+                    <>
+                      <h3>{scenario.title}</h3>
+
+                      <p>{scenario.description}</p>
+
+                      <h3>הנחיות לתשאול</h3>
+
+                      <p>{scenario.instructions}</p>
+
+                      <small>
+                        גרסת תרחיש:{" "}
+                        {conversation.scenarioVersion ??
+                          scenario.version ??
+                          "—"}
+                      </small>
+                    </>
+                  ) : (
+                    <p>פרטי התרחיש אינם זמינים.</p>
+                  )}
+                </section>
+
+                {/* Linked research conversations */}
+
+                {(isHumanConversation || isAIConversation) && (
+                  <section className="details-card details-comparison-card">
+                    <h2>השוואת שיחות המחקר</h2>
+
+                    {workflowError && (
+                      <p className="details-error" role="alert">
+                        {workflowError}
+                      </p>
+                    )}
+
+                    {workflow && (
+                      <div className="details-grid">
+                        <div>
+                          <span>סטטוס התהליך</span>
+                          <strong>
+                            {getWorkflowLabel(workflow.workflowStatus)}
+                          </strong>
+                        </div>
+
+                        <div>
+                          <span>סבבי סימולציה</span>
+                          <strong>
+                            {workflow.completedTurns} מתוך{" "}
+                            {workflow.targetTurns}
+                          </strong>
+                        </div>
+                      </div>
+                    )}
+
+                    {isHumanConversation && aiConversationId && (
+                      <button
+                        className="details-analysis-button"
+                        onClick={() =>
+                          navigate(`/admin/conversations/${aiConversationId}`)
+                        }
+                      >
+                        צפייה בשיחת מטפל AI
+                      </button>
+                    )}
+
+                    {isAIConversation && humanConversationId && (
+                      <button
+                        className="details-analysis-button"
+                        onClick={() =>
+                          navigate(
+                            `/admin/conversations/${humanConversationId}`,
+                          )
+                        }
+                      >
+                        צפייה בשיחת המטפל האנושי
+                      </button>
+                    )}
+
+                    {isHumanConversation &&
+                      !aiConversationId &&
+                      !workflowError && (
+                        <p>
+                          {conversation.status === "completed"
+                            ? "טרם נוצרה סימולציית AI. ניתן להפעיל אותה מממשק המנהל."
+                            : "יש להשלים את השיחה לפני הפעלת הסימולציה."}
+                        </p>
+                      )}
+
+                    {isAIConversation && !humanConversationId && (
+                      <p>לא משויכת לשיחה זו שיחת מטפל אנושי.</p>
+                    )}
+                  </section>
+                )}
+              </div>
             )}
-            {/* Complete conversation */}
 
-            <section className="details-card">
-              <h2>תוכן השיחה</h2>
+            {activeTab === "dialogue" && (
+              <div className="details-pane">
+                {/* Interview rounds */}
 
-              <div className="details-messages">
-                {messages.length === 0 && (
-                  <p className="details-empty">טרם נשלחו הודעות בשיחה זו.</p>
+                {isHumanConversation && rounds.length > 0 && (
+                  <section className="details-card">
+                    <h2>סבבי התשאול</h2>
+
+                    <div className="details-rounds-grid">
+                      {rounds.map((round) => (
+                        <div
+                          className="details-round-card"
+                          key={round.roundNumber}
+                        >
+                          <h3>סבב {round.roundNumber}</h3>
+
+                          <p>
+                            סטטוס:{" "}
+                            {round.status === "pending"
+                              ? "טרם התחיל"
+                              : getStatusLabel(round.status)}
+                          </p>
+
+                          <p>התחלה: {formatDate(round.startedAt)}</p>
+
+                          <p>סיום: {formatDate(round.endedAt)}</p>
+
+                          <p>משך: {formatDuration(round.duration)}</p>
+
+                          <p>
+                            מספר הודעות:{" "}
+                            {
+                              messages.filter(
+                                (message) =>
+                                  message.round === round.roundNumber,
+                              ).length
+                            }
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
                 )}
 
-                {messages.map((message) => (
-                  <article
-                    key={message._id || message.sequence}
-                    className={`details-message ${message.role}`}
-                  >
-                    <div className="details-message-header">
-                      <strong>{getSpeakerLabel(message.role)}</strong>
-                      <span>
-                        {message.round && `סבב ${message.round} | `}
-                        הודעה {message.sequence}
-                      </span>{" "}
+                {/* Complete conversation */}
+
+                <section className="details-card">
+                  <h2>תוכן השיחה</h2>
+
+                  <div className="details-messages">
+                    {messages.length === 0 && (
+                      <p className="details-empty">
+                        טרם נשלחו הודעות בשיחה זו.
+                      </p>
+                    )}
+
+                    {messages.map((message) => (
+                      <article
+                        key={message._id || message.sequence}
+                        className={`details-message ${message.role}`}
+                      >
+                        <div className="details-message-header">
+                          <strong>{getSpeakerLabel(message.role)}</strong>
+                          <span>
+                            {message.round && `סבב ${message.round} | `}
+                            הודעה {message.sequence}
+                          </span>{" "}
+                        </div>
+
+                        <p dir="auto">{message.content}</p>
+
+                        <small>{formatDate(message.timestamp)}</small>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {activeTab === "assessment" && (
+              <div className="details-pane">
+                {/* PRE and POST self-assessments */}
+
+                {isHumanConversation &&
+                  (conversation.protocolVersion === "3.0" ||
+                    preAssessment ||
+                    postAssessment) && (
+                    <section className="details-card">
+                      <h2>הערכה עצמית – PRE / POST</h2>
+
+                      <p>תשובות המשתתף בסולם 1–5.</p>
+
+                      <div className="details-assessment-wrapper">
+                        <table className="details-assessment-table">
+                          <thead>
+                            <tr>
+                              <th>מדד</th>
+                              <th>PRE</th>
+                              <th>POST</th>
+                              <th>שינוי</th>
+                            </tr>
+                          </thead>
+
+                          <tbody>
+                            {ASSESSMENT_QUESTIONS.map((question, index) => {
+                              const key = `q${index + 1}`;
+
+                              const pre = preAssessment?.answers?.[key];
+                              const post = postAssessment?.answers?.[key];
+
+                              const hasBoth =
+                                Number.isInteger(pre) &&
+                                Number.isInteger(post) &&
+                                pre >= 1 &&
+                                pre <= 5 &&
+                                post >= 1 &&
+                                post <= 5 &&
+                                preAssessment.questionnaireVersion ===
+                                  postAssessment.questionnaireVersion;
+
+                              const change = hasBoth ? post - pre : null;
+
+                              return (
+                                <tr key={key}>
+                                  <td>{question}</td>
+                                  <td>{pre ?? "—"}</td>
+                                  <td>{post ?? "—"}</td>
+
+                                  <td dir="ltr">
+                                    {change === null
+                                      ? "—"
+                                      : `${change > 0 ? "+" : ""}${change}`}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <p>
+                        מועד מילוי PRE: {formatDate(preAssessment?.submittedAt)}
+                      </p>
+
+                      <p>
+                        מועד מילוי POST:{" "}
+                        {formatDate(postAssessment?.submittedAt)}
+                      </p>
+
+                      <small>הנתונים משקפים את הערכתו העצמית של המשתתף.</small>
+                    </section>
+                  )}
+                {!hasAssessment && (
+                  <p className="details-card details-empty">
+                    לא קיימת הערכה עצמית בשיחה זו.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {activeTab === "feedback" && (
+              <div className="details-pane">
+                {/* Intermediate and final feedback */}
+
+                {isHumanConversation &&
+                  [
+                    {
+                      title: "משוב ביניים",
+                      feedback: conversation.intermediateFeedback,
+                    },
+                    {
+                      title: "משוב סופי והשוואה בין הסבבים",
+                      feedback: conversation.finalFeedback,
+                    },
+                  ].map(({ title, feedback }) =>
+                    feedback?.generatedAt ? (
+                      <section className="details-card" key={title}>
+                        <h2>{title}</h2>
+
+                        <p className="details-feedback-summary">
+                          {feedback.summary}
+                        </p>
+
+                        {[
+                          { label: "חוזקות", items: feedback.strengths },
+                          {
+                            label: "נקודות לשיפור",
+                            items: feedback.improvements,
+                          },
+                          {
+                            label: "שאלות מומלצות",
+                            items: feedback.suggestedQuestions,
+                          },
+                        ].map(({ label, items }) => (
+                          <div className="details-feedback-group" key={label}>
+                            <h3>{label}</h3>
+
+                            <ul>
+                              {(items || []).map((item, index) => (
+                                <li key={index}>{item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+
+                        <small>
+                          מודל: {feedback.model} | גרסת Prompt:{" "}
+                          {feedback.promptVersion}
+                        </small>
+                      </section>
+                    ) : null,
+                  )}
+
+                {/* Self-reflection */}
+
+                {isHumanConversation && reflection?.submittedAt && (
+                  <section className="details-card">
+                    <h2>רפלקציה עצמית</h2>
+
+                    <h3>חוזקות</h3>
+                    <p>{reflection.strengths}</p>
+
+                    <h3>נושאים הדורשים בירור נוסף</h3>
+                    <p>{reflection.missingTopics}</p>
+
+                    <h3>שיפורים מתוכננים</h3>
+                    <p>{reflection.plannedImprovements}</p>
+
+                    <small>
+                      מועד מילוי: {formatDate(reflection.submittedAt)}
+                    </small>
+                  </section>
+                )}
+                {!hasFeedback && (
+                  <p className="details-card details-empty">
+                    טרם נשמרו משובים או רפלקציה בשיחה זו.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {activeTab === "experience" && (
+              <div className="details-pane">
+                {/* UMUX questionnaire */}
+
+                {isHumanConversation && questionnaire && (
+                  <section className="details-card">
+                    <h2>שאלון חוויית השימוש</h2>
+
+                    <div className="details-umux-score">
+                      <span>ציון UMUX</span>
+                      <strong>
+                        {Number.isFinite(questionnaire.score)
+                          ? questionnaire.score.toFixed(1)
+                          : "—"}{" "}
+                        / 100
+                      </strong>
                     </div>
 
-                    <p dir="auto">{message.content}</p>
+                    <div className="details-grid">
+                      {[1, 2, 3, 4].map((number) => (
+                        <div key={number}>
+                          <span>סעיף UMUX {number}</span>
+                          <strong>
+                            {questionnaire.answers?.[`q${number}`] ?? "—"} / 7
+                          </strong>
+                        </div>
+                      ))}
+                    </div>
 
-                    <small>{formatDate(message.timestamp)}</small>
-                  </article>
-                ))}
+                    {questionnaire.experience && (
+                      <>
+                        <h3>הערכה נוספת של חוויית המשתמש</h3>
+
+                        <div className="details-grid">
+                          <div>
+                            <span>תרומת משוב ה-AI</span>
+                            <strong>
+                              {questionnaire.experience.feedbackUsefulness ??
+                                "—"}{" "}
+                              / 7
+                            </strong>
+                          </div>
+
+                          <div>
+                            <span>מציאותיות המטופל המדומה</span>
+                            <strong>
+                              {questionnaire.experience.patientRealism ?? "—"} /
+                              7
+                            </strong>
+                          </div>
+                        </div>
+
+                        <h3>הצעות לשיפור</h3>
+
+                        <p className="details-feedback-summary">
+                          {questionnaire.experience.suggestions ||
+                            "לא נכתבו הצעות לשיפור."}
+                        </p>
+                      </>
+                    )}
+
+                    <small>
+                      מועד מילוי: {formatDate(questionnaire.submittedAt)}
+                    </small>
+                  </section>
+                )}
+                {!questionnaire && (
+                  <p className="details-card details-empty">
+                    טרם נשמר שאלון חוויית שימוש בשיחה זו.
+                  </p>
+                )}
               </div>
-            </section>
-
-            {/* Comparative bias analysis navigation */}
-
-            {workflow?.workflowStatus === "completed" &&
-              workflow?.analysisId &&
-              humanConversationId && (
-                <button
-                  className="details-analysis-button"
-                  onClick={() =>
-                    navigate(`/admin/analyses/${humanConversationId}`)
-                  }
-                >
-                  מעבר לתוצאות ההשוואה וניתוח ההטיות
-                </button>
-              )}
+            )}
           </>
         )}
       </section>

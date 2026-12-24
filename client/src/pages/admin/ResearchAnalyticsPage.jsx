@@ -1,3 +1,11 @@
+import {
+  LayoutDashboard,
+  ClipboardList,
+  Star,
+  Timer,
+  ScanSearch,
+  BrainCircuit,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useAuth from "../../context/useAuth";
@@ -55,27 +63,36 @@ function FindingBar({ label, finding, color }) {
         </strong>
       </div>
 
-      <div className="analytics-bar-track">
-        <div
-          className="analytics-bar"
-          style={{
-            width: `${finding.percentage ?? 0}%`,
-            backgroundColor: color,
-          }}
-        />
-      </div>
+      {finding.percentage != null && (
+        <div className="analytics-bar-track">
+          <div
+            className="analytics-bar"
+            style={{
+              width: `${finding.percentage}%`,
+              backgroundColor: color,
+            }}
+          />
+        </div>
+      )}
 
-      <p className="analytics-finding-details">
-        ממצאים אפשריים: {finding.potential}
-        {" | "}
-        ניתנים להערכה: {finding.evaluated}
-        {" | "}
-        אין מספיק ראיות: {finding.insufficientEvidence}
-        {" | "}
-        לא רלוונטי: {finding.notApplicable}
-        {" | "}
-        חסרים: {finding.missing}
-      </p>
+      <div className="finding-count">
+        ממצאים אפשריים / ניתנים להערכה:{" "}
+        <bdi>
+          {finding.potential} / {finding.evaluated}
+        </bdi>
+      </div>
+      <details className="finding-disclosure">
+        <summary>פירוט הממצאים</summary>
+        <p className="analytics-finding-details">
+          ניתנים להערכה: {finding.evaluated}
+          {" | "}
+          אין מספיק ראיות: {finding.insufficientEvidence}
+          {" | "}
+          לא רלוונטי: {finding.notApplicable}
+          {" | "}
+          חסרים: {finding.missing}
+        </p>
+      </details>
     </div>
   );
 }
@@ -105,98 +122,104 @@ function SelfAssessmentResults({ data }) {
         ממוצעי תשובות בסולם 1–5, על בסיס שיחות שהושלמו וכוללות את שני השאלונים.
       </p>
 
-      {Object.entries(GROUP_LABELS).map(([key, label]) => {
-        const group = data[key];
-
-        if (!group) return null;
-
-        return (
-          <article className="analytics-bias-card" key={key}>
-            <h3>{label}</h3>
-
-            <p>מספר שיחות שנכללו בהשוואה: {group.pairedCount}</p>
-
-            {[
-              {
-                label: "לפני התשאול – PRE",
-                value: group.averagePre,
-                color: "#94a3b8",
-              },
-              {
-                label: "אחרי התשאול – POST",
-                value: group.averagePost,
-                color: "#26756e",
-              },
-            ].map((item) => (
-              <div className="analytics-chart-row" key={item.label}>
-                <div className="analytics-chart-label">
-                  <span>{item.label}</span>
-                  <strong dir="ltr">{formatValue(item.value)}</strong>
-                </div>
-
-                {Number.isFinite(item.value) && (
-                  <div className="analytics-bar-track">
-                    <div
-                      className="analytics-bar"
-                      style={{
-                        width: `${(item.value / 5) * 100}%`,
-                        backgroundColor: item.color,
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-
-            <p>
-              שינוי ממוצע:{" "}
-              <strong dir="ltr">{formatChange(group.averageChange)}</strong>
-            </p>
-          </article>
-        );
-      })}
-
-      <h3>השוואה לפי שאלה</h3>
-
-      <label className="assessment-group-filter">
-        קבוצת משתתפים:
-        <select
-          value={selectedGroup}
-          onChange={(event) => setSelectedGroup(event.target.value)}
-        >
-          {Object.entries(GROUP_LABELS).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <p>מספר שיחות בהשוואה: {selected.pairedCount}</p>
-
       <div className="assessment-table-wrapper">
-        <table className="assessment-results-table">
+        <table className="assessment-results-table assessment-summary-table">
           <thead>
             <tr>
-              <th>מדד</th>
-              <th>PRE</th>
-              <th>POST</th>
-              <th>שינוי</th>
+              <th scope="col">קבוצה</th>
+              <th scope="col">זוגות שאלונים</th>
+              <th scope="col">PRE</th>
+              <th scope="col">POST</th>
+              <th scope="col">שינוי</th>
             </tr>
           </thead>
-
           <tbody>
-            {selected.questions.map((item) => (
-              <tr key={item.question}>
-                <td>{ASSESSMENT_LABELS[item.question]}</td>
-                <td>{formatValue(item.averagePre)}</td>
-                <td>{formatValue(item.averagePost)}</td>
-                <td dir="ltr">{formatChange(item.averageChange)}</td>
-              </tr>
-            ))}
+            {Object.entries(GROUP_LABELS).map(([key, label]) => {
+              const group = data[key];
+              if (!group) return null;
+
+              return (
+                <tr key={key}>
+                  <th scope="row">{label}</th>
+                  <td>{group.pairedCount}</td>
+                  {[
+                    {
+                      key: "pre",
+                      value: group.averagePre,
+                      color: "var(--chart-pre)",
+                    },
+                    {
+                      key: "post",
+                      value: group.averagePost,
+                      color: "var(--primary-color)",
+                    },
+                  ].map((item) => (
+                    <td className="assessment-score-cell" key={item.key}>
+                      <strong dir="ltr">{formatValue(item.value)}</strong>
+                      {Number.isFinite(item.value) && (
+                        <div className="analytics-bar-track" aria-hidden="true">
+                          <div
+                            className="analytics-bar"
+                            style={{
+                              width: `${(item.value / 5) * 100}%`,
+                              backgroundColor: item.color,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </td>
+                  ))}
+                  <td dir="ltr">{formatChange(group.averageChange)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+
+      <details className="analytics-disclosure">
+        <summary>פירוט ההשוואה לפי כל שבע השאלות</summary>
+
+        <label className="assessment-group-filter">
+          קבוצת משתתפים:
+          <select
+            value={selectedGroup}
+            onChange={(event) => setSelectedGroup(event.target.value)}
+          >
+            {Object.entries(GROUP_LABELS).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <p>מספר שיחות בהשוואה: {selected.pairedCount}</p>
+
+        <div className="assessment-table-wrapper">
+          <table className="assessment-results-table">
+            <thead>
+              <tr>
+                <th>מדד</th>
+                <th>PRE</th>
+                <th>POST</th>
+                <th>שינוי</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {selected.questions.map((item) => (
+                <tr key={item.question}>
+                  <td>{ASSESSMENT_LABELS[item.question]}</td>
+                  <td>{formatValue(item.averagePre)}</td>
+                  <td>{formatValue(item.averagePost)}</td>
+                  <td dir="ltr">{formatChange(item.averageChange)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
 
       <p className="analytics-warning">
         התוצאות משקפות הערכה עצמית של המשתתפים ואינן מדד אובייקטיבי ליכולת
@@ -211,6 +234,7 @@ export default function ResearchAnalyticsPage() {
   const { token, logout } = useAuth();
 
   const [analytics, setAnalytics] = useState(null);
+  const [activeSection, setActiveSection] = useState("overview");
   const [includeTestData, setIncludeTestData] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -271,17 +295,17 @@ export default function ResearchAnalyticsPage() {
         {
           label: "שיחות שהושלמו",
           value: analytics.conversations.completed,
-          color: "#26756e",
+          color: "var(--primary-color)",
         },
         {
           label: "שיחות פעילות",
           value: analytics.conversations.active,
-          color: "#dca64b",
+          color: "var(--accent-color)",
         },
         {
           label: "שיחות שננטשו",
           value: analytics.conversations.abandoned,
-          color: "#ce7373",
+          color: "var(--error-color)",
         },
       ]
     : [];
@@ -307,279 +331,396 @@ export default function ResearchAnalyticsPage() {
         </button>
       </header>
 
-      <div className="analytics-content">
-        <section className="analytics-filter">
-          <label>
-            <input
-              type="checkbox"
-              checked={includeTestData}
-              onChange={(event) => setIncludeTestData(event.target.checked)}
-            />
-            כלול נתוני בדיקה
-          </label>
+      <div className="analytics-layout">
+        {/* Analytics navigation */}
 
-          {includeTestData && (
-            <p className="analytics-warning">
-              התוצאות כוללות נתוני בדיקה ואינן מייצגות בהכרח את המחקר בפועל.
+        <aside className="analytics-sidebar">
+          <nav aria-label="קטגוריות ניתוח המחקר">
+            {[
+              {
+                id: "overview",
+                label: "סקירה כללית",
+                Icon: LayoutDashboard,
+              },
+              {
+                id: "assessment",
+                label: "הערכה עצמית PRE/POST",
+                Icon: ClipboardList,
+              },
+              {
+                id: "experience",
+                label: "חוויית השימוש",
+                Icon: Star,
+              },
+              {
+                id: "rounds",
+                label: "סבבי התשאול",
+                Icon: Timer,
+              },
+              {
+                id: "gks",
+                label: "הטיות GKS",
+                Icon: ScanSearch,
+              },
+              {
+                id: "lin",
+                label: "כשלים Lin",
+                Icon: BrainCircuit,
+              },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`analytics-nav-button ${
+                  activeSection === item.id ? "active" : ""
+                }`}
+                aria-pressed={activeSection === item.id}
+                onClick={() => setActiveSection(item.id)}
+              >
+                <item.Icon size={19} aria-hidden="true" />
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        </aside>
+
+        {/* Analytics content */}
+
+        <div className="analytics-content">
+          <section className="analytics-filter">
+            <label>
+              <input
+                type="checkbox"
+                checked={includeTestData}
+                onChange={(event) => setIncludeTestData(event.target.checked)}
+              />
+              כלול נתוני בדיקה
+            </label>
+
+            {includeTestData && (
+              <p className="analytics-warning">
+                התוצאות כוללות נתוני בדיקה ואינן מייצגות בהכרח את המחקר בפועל.
+              </p>
+            )}
+          </section>
+
+          {loading && (
+            <p className="analytics-loading" role="status">
+              טוען את תוצאות המחקר...
             </p>
           )}
-        </section>
 
-        {!loading && !error && analytics?.biasAnalysis && (
-          <>
-            <section className="analytics-panel">
-              <h2>ניתוחי הטיות במחקר</h2>
+          {error && (
+            <p className="analytics-error" role="alert">
+              {error}
+            </p>
+          )}
 
-              <div className="analytics-grid">
-                <article className="analytics-stat">
-                  <h3>סה״כ ניתוחים</h3>
-                  <strong>{analytics.biasAnalysis.total}</strong>
-                </article>
+          {!loading && !error && analytics && (
+            <>
+              {/* Overview */}
 
-                <article className="analytics-stat">
-                  <h3>נבדקו</h3>
-                  <strong>{analytics.biasAnalysis.reviewed}</strong>
-                </article>
+              {activeSection === "overview" && (
+                <>
+                  <section className="analytics-panel">
+                    <h2>סקירה כללית</h2>
 
-                <article className="analytics-stat">
-                  <h3>ממתינים לבדיקה</h3>
-                  <strong>{analytics.biasAnalysis.pending}</strong>
-                </article>
+                    <div className="analytics-grid">
+                      {[
+                        ["משתתפים", analytics.participants],
+                        ["סה״כ שיחות", analytics.conversations.total],
+                        ["שיחות שהושלמו", analytics.conversations.completed],
+                        [
+                          "שאלונים שנשלחו בשיחות שהושלמו",
+                          analytics.questionnaires.total,
+                        ],
+                      ].map(([label, value]) => (
+                        <article className="analytics-stat" key={label}>
+                          <h3>{label}</h3>
+                          <strong>{value}</strong>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
 
-                <article className="analytics-stat">
-                  <h3>דורשים תיקון</h3>
-                  <strong>{analytics.biasAnalysis.needsRevision}</strong>
-                </article>
-              </div>
+                  <div className="analytics-overview-row">
+                    {analytics.participantGroups && (
+                      <section className="analytics-panel">
+                        <h2>התפלגות המשתתפים במחקר</h2>
 
-              <p className="analytics-warning">
-                הממצאים עשויים לכלול ניתוחים אוטומטיים שטרם אומתו בבדיקה אנושית.
-              </p>
-            </section>
+                        <div className="analytics-grid">
+                          <article className="analytics-stat">
+                            <h3>מטפלים מקצועיים</h3>
+                            <strong>
+                              {analytics.participantGroups.professional}
+                            </strong>
+                          </article>
 
-            <section className="analytics-panel">
-              <h2>השוואת הטיות – GKS</h2>
+                          <article className="analytics-stat">
+                            <h3>סטודנטים</h3>
+                            <strong>
+                              {analytics.participantGroups.student}
+                            </strong>
+                          </article>
 
-              <p>שיעור הממצאים האפשריים מתוך המקרים שניתן היה להעריך.</p>
-
-              {analytics.biasAnalysis.gks.map((item) => (
-                <article className="analytics-bias-card" key={item.category}>
-                  <h3>{GKS_LABELS[item.category]}</h3>
-
-                  <FindingBar
-                    label="מטפל אנושי"
-                    finding={item.human}
-                    color="#26756e"
-                  />
-
-                  <FindingBar
-                    label="מטפל AI"
-                    finding={item.ai}
-                    color="#6688bd"
-                  />
-                </article>
-              ))}
-            </section>
-
-            <section className="analytics-panel">
-              <h2>ניתוח כשלים פרשניים – Lin</h2>
-
-              {analytics.biasAnalysis.lin.map((item) => (
-                <article className="analytics-bias-card" key={item.category}>
-                  <h3 dir="ltr">
-                    {item.category} – {LIN_LABELS[item.category]}
-                  </h3>
-
-                  <FindingBar
-                    label="כשל פרשני אפשרי"
-                    finding={item}
-                    color="#9073b2"
-                  />
-                </article>
-              ))}
-            </section>
-          </>
-        )}
-        {loading && <p>טוען את תוצאות המחקר...</p>}
-
-        {error && (
-          <p className="analytics-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        {!loading && !error && analytics && (
-          <>
-            <section className="analytics-grid">
-              <article className="analytics-stat">
-                <h3>משתתפים</h3>
-                <strong>{analytics.participants}</strong>
-              </article>
-
-              <article className="analytics-stat">
-                <h3>סה״כ שיחות</h3>
-                <strong>{analytics.conversations.total}</strong>
-              </article>
-
-              <article className="analytics-stat">
-                <h3>שיחות שהושלמו</h3>
-                <strong>{analytics.conversations.completed}</strong>
-              </article>
-
-              <article className="analytics-stat">
-                <h3>שאלונים שנשלחו בשיחות שהושלמו</h3>
-                <strong>{analytics.questionnaires.total}</strong>
-              </article>
-            </section>
-
-            {analytics.participantGroups && (
-              <section className="analytics-panel">
-                <h2>התפלגות המשתתפים במחקר</h2>
-
-                <div className="analytics-grid">
-                  <article className="analytics-stat">
-                    <h3>מטפלים מקצועיים</h3>
-                    <strong>{analytics.participantGroups.professional}</strong>
-                  </article>
-
-                  <article className="analytics-stat">
-                    <h3>סטודנטים</h3>
-                    <strong>{analytics.participantGroups.student}</strong>
-                  </article>
-
-                  {analytics.participantGroups.unknown > 0 && (
-                    <article className="analytics-stat">
-                      <h3>סוג משתתף לא מוגדר</h3>
-                      <strong>{analytics.participantGroups.unknown}</strong>
-                    </article>
-                  )}
-                </div>
-              </section>
-            )}
-
-            <SelfAssessmentResults data={analytics.selfAssessment} />
-
-            <section className="analytics-panel">
-              <h2>סטטוס שיחות המחקר</h2>
-
-              {statuses.map((item) => (
-                <div className="analytics-chart-row" key={item.label}>
-                  <div className="analytics-chart-label">
-                    <span>{item.label}</span>
-                    <strong>{item.value}</strong>
-                  </div>
-
-                  <div className="analytics-bar-track">
-                    <div
-                      className="analytics-bar"
-                      style={{
-                        backgroundColor: item.color,
-                        width: `${
-                          analytics.conversations.total
-                            ? (item.value / analytics.conversations.total) * 100
-                            : 0
-                        }%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </section>
-
-            <section className="analytics-panel">
-              <h2>תוצאות שאלוני חוויית השימוש</h2>
-
-              <div className="analytics-grid">
-                <article className="analytics-stat">
-                  <h3>ממוצע UMUX</h3>
-                  <strong>
-                    {formatScore(analytics.questionnaires.averageUMUX, 100)}
-                  </strong>
-                </article>
-
-                <article className="analytics-stat">
-                  <h3>שימושיות משוב הביניים</h3>
-                  <strong>
-                    {formatScore(
-                      analytics.questionnaires.averageFeedbackUsefulness,
-                      7,
+                          {analytics.participantGroups.unknown > 0 && (
+                            <article className="analytics-stat">
+                              <h3>סוג משתתף לא מוגדר</h3>
+                              <strong>
+                                {analytics.participantGroups.unknown}
+                              </strong>
+                            </article>
+                          )}
+                        </div>
+                      </section>
                     )}
-                  </strong>
-                </article>
 
-                <article className="analytics-stat">
-                  <h3>מציאותיות המטופל המדומה</h3>
-                  <strong>
-                    {formatScore(
-                      analytics.questionnaires.averagePatientRealism,
-                      7,
-                    )}
-                  </strong>
-                </article>
-              </div>
-            </section>
+                    <section className="analytics-panel">
+                      <h2>סטטוס שיחות המחקר</h2>
 
-            <section className="analytics-panel">
-              <h2>הצעות המשתתפים לשיפור המערכת</h2>
+                      {statuses.map((item) => (
+                        <div className="analytics-chart-row" key={item.label}>
+                          <div className="analytics-chart-label">
+                            <span>{item.label}</span>
+                            <strong>{item.value}</strong>
+                          </div>
 
-              <p>
-                מספר הצעות: {analytics.questionnaires.suggestions?.length ?? 0}
-              </p>
-
-              {analytics.questionnaires.suggestions?.length > 0 ? (
-                analytics.questionnaires.suggestions.map((item) => (
-                  <article
-                    className="analytics-bias-card"
-                    key={item.conversationId}
-                  >
-                    <p>{item.text}</p>
-
-                    <button
-                      className="analytics-button"
-                      onClick={() =>
-                        navigate(`/admin/conversations/${item.conversationId}`)
-                      }
-                    >
-                      צפייה בפרטי השיחה
-                    </button>
-                  </article>
-                ))
-              ) : (
-                <p>טרם התקבלו הצעות לשיפור.</p>
+                          <div className="analytics-bar-track">
+                            <div
+                              className="analytics-bar"
+                              style={{
+                                backgroundColor: item.color,
+                                width: `${
+                                  analytics.conversations.total
+                                    ? (item.value /
+                                        analytics.conversations.total) *
+                                      100
+                                    : 0
+                                }%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </section>
+                  </div>
+                </>
               )}
-            </section>
 
-            <section className="analytics-panel">
-              <h2>השוואת משך סבבי התשאול</h2>
+              {/* PRE / POST self-assessment */}
 
-              {analytics.rounds.map((round) => (
-                <div className="analytics-chart-row" key={round.roundNumber}>
-                  <div className="analytics-chart-label">
-                    <span>
-                      סבב {round.roundNumber}
-                      {" — "}
-                      {round.count} סבבים שנמדדו
-                    </span>
+              {activeSection === "assessment" && (
+                <SelfAssessmentResults data={analytics.selfAssessment} />
+              )}
 
-                    <strong>{formatDuration(round.averageDuration)}</strong>
-                  </div>
+              {/* User experience and UMUX */}
 
-                  <div className="analytics-bar-track">
+              {activeSection === "experience" && (
+                <>
+                  <section className="analytics-panel">
+                    <h2>תוצאות שאלוני חוויית השימוש</h2>
+
+                    <div className="analytics-grid">
+                      <article className="analytics-stat">
+                        <h3>ממוצע UMUX</h3>
+
+                        <strong>
+                          {formatScore(
+                            analytics.questionnaires.averageUMUX,
+                            100,
+                          )}
+                        </strong>
+                      </article>
+
+                      <article className="analytics-stat">
+                        <h3>שימושיות משוב הביניים</h3>
+
+                        <strong>
+                          {formatScore(
+                            analytics.questionnaires.averageFeedbackUsefulness,
+                            7,
+                          )}
+                        </strong>
+                      </article>
+
+                      <article className="analytics-stat">
+                        <h3>מציאותיות המטופל המדומה</h3>
+
+                        <strong>
+                          {formatScore(
+                            analytics.questionnaires.averagePatientRealism,
+                            7,
+                          )}
+                        </strong>
+                      </article>
+                    </div>
+                  </section>
+
+                  <section className="analytics-panel">
+                    <h2>הצעות המשתתפים לשיפור המערכת</h2>
+
+                    <p>
+                      מספר הצעות:{" "}
+                      {analytics.questionnaires.suggestions?.length ?? 0}
+                    </p>
+
+                    {analytics.questionnaires.suggestions?.length > 0 ? (
+                      analytics.questionnaires.suggestions.map((item) => (
+                        <article
+                          className="analytics-bias-card"
+                          key={item.conversationId}
+                        >
+                          <p>{item.text}</p>
+
+                          <button
+                            className="analytics-button"
+                            onClick={() =>
+                              navigate(
+                                `/admin/conversations/${item.conversationId}`,
+                              )
+                            }
+                          >
+                            צפייה בפרטי השיחה
+                          </button>
+                        </article>
+                      ))
+                    ) : (
+                      <p>טרם התקבלו הצעות לשיפור.</p>
+                    )}
+                  </section>
+                </>
+              )}
+
+              {/* Interview rounds */}
+
+              {activeSection === "rounds" && (
+                <section className="analytics-panel">
+                  <h2>השוואת משך סבבי התשאול</h2>
+
+                  {analytics.rounds.map((round) => (
                     <div
-                      className="analytics-bar"
-                      style={{
-                        width: `${
-                          ((round.averageDuration || 0) / maxRoundDuration) *
-                          100
-                        }%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </section>
-          </>
-        )}
+                      className="analytics-chart-row"
+                      key={round.roundNumber}
+                    >
+                      <div className="analytics-chart-label">
+                        <span>
+                          סבב {round.roundNumber}
+                          {" — "}
+                          {round.count} סבבים שנמדדו
+                        </span>
+
+                        <strong>{formatDuration(round.averageDuration)}</strong>
+                      </div>
+
+                      <div className="analytics-bar-track">
+                        <div
+                          className="analytics-bar"
+                          style={{
+                            width: `${
+                              ((round.averageDuration || 0) /
+                                maxRoundDuration) *
+                              100
+                            }%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </section>
+              )}
+
+              {/* Bias analysis summary */}
+
+              {["gks", "lin"].includes(activeSection) &&
+                analytics.biasAnalysis && (
+                  <section className="analytics-panel analytics-review-panel">
+                    <h2>ניתוחי הטיות במחקר</h2>
+
+                    <div className="analytics-grid">
+                      {[
+                        ["סה״כ ניתוחים", analytics.biasAnalysis.total],
+                        ["נבדקו", analytics.biasAnalysis.reviewed],
+                        ["ממתינים לבדיקה", analytics.biasAnalysis.pending],
+                        ["דורשים תיקון", analytics.biasAnalysis.needsRevision],
+                      ].map(([label, value]) => (
+                        <article className="analytics-stat" key={label}>
+                          <h3>{label}</h3>
+                          <strong>{value}</strong>
+                        </article>
+                      ))}
+                    </div>
+
+                    <p className="analytics-warning">
+                      הממצאים עשויים לכלול ניתוחים אוטומטיים שטרם אומתו בבדיקה
+                      אנושית.
+                    </p>
+                  </section>
+                )}
+
+              {/* GKS bias comparison */}
+
+              {activeSection === "gks" && analytics.biasAnalysis && (
+                <section className="analytics-panel">
+                  <h2>השוואת הטיות – GKS</h2>
+
+                  <p>שיעור הממצאים האפשריים מתוך המקרים שניתן היה להעריך.</p>
+
+                  {analytics.biasAnalysis.gks.map((item) => (
+                    <article className="analytics-bias-row" key={item.category}>
+                      <h3>{GKS_LABELS[item.category]}</h3>
+
+                      <FindingBar
+                        label="מטפל אנושי"
+                        finding={item.human}
+                        color="var(--primary-color)"
+                      />
+
+                      <FindingBar
+                        label="מטפל AI"
+                        finding={item.ai}
+                        color="var(--accent-color)"
+                      />
+                    </article>
+                  ))}
+                </section>
+              )}
+
+              {/* Lin fallacies */}
+
+              {activeSection === "lin" && analytics.biasAnalysis && (
+                <section className="analytics-panel">
+                  <h2>ניתוח כשלים פרשניים – Lin</h2>
+
+                  {analytics.biasAnalysis.lin.map((item) => (
+                    <article
+                      className="analytics-bias-row lin-row"
+                      key={item.category}
+                    >
+                      <h3 dir="ltr">
+                        {item.category} – {LIN_LABELS[item.category]}
+                      </h3>
+
+                      <FindingBar
+                        label="כשל פרשני אפשרי"
+                        finding={item}
+                        color="var(--primary-color)"
+                      />
+                    </article>
+                  ))}
+                </section>
+              )}
+
+              {/* Missing analysis data */}
+
+              {["gks", "lin"].includes(activeSection) &&
+                !analytics.biasAnalysis && (
+                  <section className="analytics-panel">
+                    <p>אין נתוני ניתוח הטיות זמינים.</p>
+                  </section>
+                )}
+            </>
+          )}
+        </div>
       </div>
     </main>
   );

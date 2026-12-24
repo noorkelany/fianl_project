@@ -1,123 +1,125 @@
+/* Completion page layout */
+
 .completion-page {
-  min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: #edf2f1;
-  padding: 30px 20px;
-  box-sizing: border-box;
+  padding: 60px 20px;
+  background-color: var(--background-color);
 }
 
 .completion-card {
   width: 100%;
   max-width: 700px;
-  padding: 45px;
-  background-color: white;
-  border: 1px solid #dce5e3;
-  border-radius: 20px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  padding: 44px;
+  background-color: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
   text-align: center;
-  box-sizing: border-box;
 }
 
 /* Completion icon */
 
 .completion-icon {
-  width: 85px;
-  height: 85px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: 0 auto 25px;
-  background-color: #e3f1ed;
-  color: #26756e;
+  width: 82px;
+  height: 82px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 24px;
+  background-color: var(--accent-soft);
+  color: var(--focus-color);
   border-radius: 50%;
-  font-size: 45px;
+  font-size: 42px;
   font-weight: bold;
 }
 
 /* Completion message */
 
 .completion-card h1 {
-  color: #26756e;
+  color: var(--text-color);
   font-size: 30px;
-  margin-bottom: 20px;
+  margin: 0 0 16px;
 }
 
 .completion-description {
-  color: #748783;
-  font-size: 17px;
+  color: var(--text-muted);
+  font-size: 16px;
   line-height: 1.8;
+  margin: 0;
 }
 
 /* Research information */
 
 .completion-information {
-  background-color: #f4f7f6;
-  border: 1px solid #dce5e3;
-  border-radius: 12px;
-  padding: 20px;
-  margin: 30px 0;
+  background-color: var(--accent-soft);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  margin: 28px 0;
 }
 
 .completion-information h2 {
-  color: #26756e;
+  color: var(--text-color);
   font-size: 20px;
+  margin: 0 0 10px;
 }
 
 .completion-information p {
-  color: #263c40;
+  color: var(--text-color);
   line-height: 1.8;
+  margin: 0;
 }
 
 /* Participant code */
 
 .participant-code {
   padding: 20px;
-  margin-bottom: 25px;
-  border: 1px dashed #26756e;
-  border-radius: 12px;
+  margin-bottom: 28px;
+  border: 1px dashed var(--focus-color);
+  border-radius: var(--radius-md);
 }
 
 .participant-code p {
-  color: #748783;
-  margin-top: 0;
+  color: var(--text-muted);
+  margin: 0 0 12px;
+  font-size: 14px;
 }
 
 .participant-code strong {
   display: block;
-  color: #26756e;
+  color: var(--text-color);
+  font-family: monospace;
   font-size: 15px;
   overflow-wrap: anywhere;
+  user-select: all;
 }
 
-/* Return home button */
+/* Return home */
 
 .completion-button {
   width: 100%;
-  padding: 16px;
-  border: none;
-  border-radius: 10px;
-  background-color: #26756e;
-  color: white;
-  font-size: 17px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.completion-button:hover {
-  background-color: #1d5e58;
+  min-height: 52px;
+  font-size: 16px;
 }
 
 /* Responsive design */
 
 @media (max-width: 600px) {
+  .completion-page {
+    padding: 24px 12px;
+  }
+
   .completion-card {
-    padding: 25px;
+    padding: 26px 20px;
   }
 
   .completion-card h1 {
     font-size: 24px;
+  }
+
+  .completion-icon {
+    width: 68px;
+    height: 68px;
+    font-size: 34px;
   }
 }

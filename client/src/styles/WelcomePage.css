@@ -1,99 +1,251 @@
 /* Welcome page layout */
 
 .welcome-page {
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 40px 20px;
+  padding: 24px 32px 48px;
 }
 
-.welcome-card {
+.welcome-container {
   width: 100%;
-  max-width: 760px;
-  background-color: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: 20px;
-  padding: 40px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+  max-width: 1180px;
+  margin: 0 auto;
 }
+
+/* Brand header */
 
 .welcome-header {
-  text-align: center;
-  padding-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 0;
+  margin-bottom: 24px;
   border-bottom: 1px solid var(--border-color);
 }
 
-.welcome-header h1 {
-  color: var(--primary-color);
-  font-size: 32px;
-  margin: 0 0 10px;
+.welcome-logo {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background-color: var(--primary-color);
+  color: var(--on-primary);
+  border-radius: var(--radius-md);
+  font-size: 25px;
+  font-weight: bold;
 }
 
-.welcome-header p {
-  color: #718581;
+.welcome-brand span {
+  display: block;
+  color: var(--text-muted);
+  font-size: 15px;
+  letter-spacing: 1px;
+  text-align: right;
+  margin-bottom: 6px;
+}
+
+.welcome-brand h1 {
   margin: 0;
+  color: var(--text-color);
+  font-size: clamp(23px, 3vw, 32px);
 }
 
-.research-introduction {
-  margin-top: 24px;
+/* Two-column layout */
+
+.welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
+}
+
+/* Research introduction */
+
+.welcome-page .research-introduction {
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+}
+
+.welcome-page h2 {
+  font-size: 28px;
+  color: var(--text-color);
+  margin: 0 0 18px;
+}
+
+.welcome-page p {
+  color: var(--text-muted);
   line-height: 1.8;
 }
 
-.research-introduction h2,
 .research-introduction h3 {
-  color: var(--primary-color);
+  font-size: 19px;
+  margin: 28px 0 20px;
+  color: var(--text-color);
 }
 
-.research-introduction ul {
-  padding-right: 24px;
+/* Research steps */
+
+.research-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.research-information {
-  background-color: var(--background-color);
-  border-radius: 12px;
-  padding: 20px;
-  margin: 24px 0;
-  line-height: 1.8;
-}
-
-.research-information h3 {
-  margin-top: 0;
-  color: var(--primary-color);
-}
-
-.consent-label {
+.research-step {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  line-height: 1.6;
-  cursor: pointer;
+  gap: 14px;
+}
+
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--primary-color);
+  color: var(--on-primary);
+  font-weight: bold;
+}
+
+.step-content h4 {
+  margin: 2px 0 4px;
+  color: var(--text-color);
+  font-size: 16px;
+}
+
+.step-content p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* Timing information */
+
+.research-timing {
+  margin-top: 28px;
+  padding: 16px;
+  border-inline-start: 3px solid var(--accent-color);
+  background-color: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+
+.research-timing p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-color);
+}
+
+.research-timing p + p {
+  margin-top: 10px;
+}
+
+/* Participant information */
+
+.welcome-page .research-information {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 32px;
+}
+
+.information-description {
+  margin: 0 0 20px;
+}
+
+.information-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-inline-start: 20px;
+  margin: 0;
+  color: var(--text-color);
+  line-height: 1.8;
+}
+
+.information-list li::marker {
+  color: var(--accent-color);
+}
+
+/* Participant consent */
+
+.welcome-consent-form {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-color);
+}
+
+.welcome-page .consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
   margin-bottom: 24px;
+  line-height: 1.7;
+  cursor: pointer;
 }
 
 .consent-label input {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
   flex-shrink: 0;
   accent-color: var(--primary-color);
 }
 
-.welcome-card .primary-button {
+.welcome-start-button {
   width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  font-size: 16px;
+}
+
+.welcome-start-button span {
+  font-size: 21px;
 }
 
 /* Responsive design */
 
-@media (max-width: 600px) {
+@media (max-width: 850px) {
+  .welcome-grid {
+    grid-template-columns: 1fr;
+  }
+
   .welcome-page {
-    padding: 16px;
+    padding: 16px 20px 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .welcome-page {
+    padding: 12px;
   }
 
-  .welcome-card {
-    padding: 24px;
+  .welcome-header {
+    gap: 12px;
   }
 
-  .welcome-header h1 {
-    font-size: 25px;
+  .welcome-logo {
+    width: 48px;
+    height: 48px;
+    font-size: 20px;
+  }
+
+  .welcome-page .research-introduction,
+  .welcome-page .research-information {
+    padding: 20px;
+  }
+
+  .welcome-page h2 {
+    font-size: 23px;
   }
 }
