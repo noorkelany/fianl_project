@@ -323,3 +323,34 @@
     font-size: 28px;
   }
 }
+
+.details-assessment-wrapper {
+  overflow-x: auto;
+  margin: 24px 0;
+}
+
+.details-assessment-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.details-assessment-table th,
+.details-assessment-table td {
+  padding: 14px;
+  border-bottom: 1px solid #dce7e5;
+  text-align: center;
+}
+
+.details-assessment-table th {
+  background: #e4f1ee;
+  color: #24736e;
+}
+
+.details-assessment-table td:first-child,
+.details-assessment-table th:first-child {
+  text-align: right;
+}
+
+.details-assessment-table tr:hover td {
+  background: #f5f8f7;
+}

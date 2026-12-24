@@ -26,6 +26,22 @@ const LIN_LABELS = {
   F6: "Substitution Fallacy",
 };
 
+const ASSESSMENT_LABELS = {
+  q1: "ביטחון בניהול תשאול טיפולי",
+  q2: "ניסוח שאלות פתוחות ורלוונטיות",
+  q3: "זיהוי צורכי המטופל",
+  q4: "זיהוי דרכי פעולה אפשריות",
+  q5: "התחשבות בהבדלים אישיים",
+  q6: "התמודדות עם מצבים מורכבים",
+  q7: "זיהוי נושאים לבירור נוסף",
+};
+
+const GROUP_LABELS = {
+  overall: "כל המשתתפים",
+  professional: "מטפלים מקצועיים",
+  student: "סטודנטים",
+};
+
 function FindingBar({ label, finding, color }) {
   return (
     <div className="analytics-chart-row">
@@ -61,6 +77,132 @@ function FindingBar({ label, finding, color }) {
         חסרים: {finding.missing}
       </p>
     </div>
+  );
+}
+
+function SelfAssessmentResults({ data }) {
+  const [selectedGroup, setSelectedGroup] = useState("overall");
+
+  const selected = data?.[selectedGroup];
+
+  if (!data || !selected) return null;
+
+  function formatValue(value) {
+    return Number.isFinite(value) ? value.toFixed(2) : "אין נתונים";
+  }
+
+  function formatChange(value) {
+    return Number.isFinite(value)
+      ? `${value > 0 ? "+" : ""}${value.toFixed(2)}`
+      : "אין נתונים";
+  }
+
+  return (
+    <section className="analytics-panel">
+      <h2>השוואת הערכה עצמית – PRE / POST</h2>
+
+      <p>
+        ממוצעי תשובות בסולם 1–5, על בסיס שיחות שהושלמו וכוללות את שני השאלונים.
+      </p>
+
+      {Object.entries(GROUP_LABELS).map(([key, label]) => {
+        const group = data[key];
+
+        if (!group) return null;
+
+        return (
+          <article className="analytics-bias-card" key={key}>
+            <h3>{label}</h3>
+
+            <p>מספר שיחות שנכללו בהשוואה: {group.pairedCount}</p>
+
+            {[
+              {
+                label: "לפני התשאול – PRE",
+                value: group.averagePre,
+                color: "#94a3b8",
+              },
+              {
+                label: "אחרי התשאול – POST",
+                value: group.averagePost,
+                color: "#26756e",
+              },
+            ].map((item) => (
+              <div className="analytics-chart-row" key={item.label}>
+                <div className="analytics-chart-label">
+                  <span>{item.label}</span>
+                  <strong dir="ltr">{formatValue(item.value)}</strong>
+                </div>
+
+                {Number.isFinite(item.value) && (
+                  <div className="analytics-bar-track">
+                    <div
+                      className="analytics-bar"
+                      style={{
+                        width: `${(item.value / 5) * 100}%`,
+                        backgroundColor: item.color,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+
+            <p>
+              שינוי ממוצע:{" "}
+              <strong dir="ltr">{formatChange(group.averageChange)}</strong>
+            </p>
+          </article>
+        );
+      })}
+
+      <h3>השוואה לפי שאלה</h3>
+
+      <label className="assessment-group-filter">
+        קבוצת משתתפים:
+        <select
+          value={selectedGroup}
+          onChange={(event) => setSelectedGroup(event.target.value)}
+        >
+          {Object.entries(GROUP_LABELS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <p>מספר שיחות בהשוואה: {selected.pairedCount}</p>
+
+      <div className="assessment-table-wrapper">
+        <table className="assessment-results-table">
+          <thead>
+            <tr>
+              <th>מדד</th>
+              <th>PRE</th>
+              <th>POST</th>
+              <th>שינוי</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {selected.questions.map((item) => (
+              <tr key={item.question}>
+                <td>{ASSESSMENT_LABELS[item.question]}</td>
+                <td>{formatValue(item.averagePre)}</td>
+                <td>{formatValue(item.averagePost)}</td>
+                <td dir="ltr">{formatChange(item.averageChange)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="analytics-warning">
+        התוצאות משקפות הערכה עצמית של המשתתפים ואינן מדד אובייקטיבי ליכולת
+        טיפולית.
+      </p>
+    </section>
   );
 }
 
@@ -290,6 +432,33 @@ export default function ResearchAnalyticsPage() {
               </article>
             </section>
 
+            {analytics.participantGroups && (
+              <section className="analytics-panel">
+                <h2>התפלגות המשתתפים במחקר</h2>
+
+                <div className="analytics-grid">
+                  <article className="analytics-stat">
+                    <h3>מטפלים מקצועיים</h3>
+                    <strong>{analytics.participantGroups.professional}</strong>
+                  </article>
+
+                  <article className="analytics-stat">
+                    <h3>סטודנטים</h3>
+                    <strong>{analytics.participantGroups.student}</strong>
+                  </article>
+
+                  {analytics.participantGroups.unknown > 0 && (
+                    <article className="analytics-stat">
+                      <h3>סוג משתתף לא מוגדר</h3>
+                      <strong>{analytics.participantGroups.unknown}</strong>
+                    </article>
+                  )}
+                </div>
+              </section>
+            )}
+
+            <SelfAssessmentResults data={analytics.selfAssessment} />
+
             <section className="analytics-panel">
               <h2>סטטוס שיחות המחקר</h2>
 
@@ -348,6 +517,36 @@ export default function ResearchAnalyticsPage() {
                   </strong>
                 </article>
               </div>
+            </section>
+
+            <section className="analytics-panel">
+              <h2>הצעות המשתתפים לשיפור המערכת</h2>
+
+              <p>
+                מספר הצעות: {analytics.questionnaires.suggestions?.length ?? 0}
+              </p>
+
+              {analytics.questionnaires.suggestions?.length > 0 ? (
+                analytics.questionnaires.suggestions.map((item) => (
+                  <article
+                    className="analytics-bias-card"
+                    key={item.conversationId}
+                  >
+                    <p>{item.text}</p>
+
+                    <button
+                      className="analytics-button"
+                      onClick={() =>
+                        navigate(`/admin/conversations/${item.conversationId}`)
+                      }
+                    >
+                      צפייה בפרטי השיחה
+                    </button>
+                  </article>
+                ))
+              ) : (
+                <p>טרם התקבלו הצעות לשיפור.</p>
+              )}
             </section>
 
             <section className="analytics-panel">

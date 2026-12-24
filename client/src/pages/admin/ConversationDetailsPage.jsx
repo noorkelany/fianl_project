@@ -16,6 +16,16 @@ import {
 
 import "../../styles/ConversationDetailsPage.css";
 
+const ASSESSMENT_QUESTIONS = [
+  "ביטחון בניהול תשאול טיפולי",
+  "ניסוח שאלות פתוחות ורלוונטיות",
+  "זיהוי צורכי המטופל",
+  "זיהוי דרכי פעולה אפשריות",
+  "התחשבות בהבדלים אישיים",
+  "התמודדות עם מצבים טיפוליים מורכבים",
+  "זיהוי נושאים הדורשים בירור נוסף",
+];
+
 export default function ConversationDetailsPage() {
   const navigate = useNavigate();
   const { conversationId } = useParams();
@@ -198,6 +208,8 @@ export default function ConversationDetailsPage() {
   const rounds = conversation?.rounds || [];
   const questionnaire = conversation?.questionnaire;
   const reflection = conversation?.selfReflection;
+  const preAssessment = conversation?.preSelfAssessment;
+  const postAssessment = conversation?.postSelfAssessment;
 
   const isHumanConversation = conversation?.conversationType === "human_to_ai";
 
@@ -254,6 +266,18 @@ export default function ConversationDetailsPage() {
                   </div>
 
                   <div>
+                    <span>סוג המשתתף</span>
+
+                    <strong>
+                      {participant?.participantType === "student"
+                        ? "סטודנט/ית"
+                        : participant?.participantType === "professional"
+                          ? "מטפל/ת מקצועי/ת"
+                          : "לא מוגדר"}
+                    </strong>
+                  </div>
+
+                  <div>
                     <span>טווח גילאים</span>
                     <strong>{participant?.ageRange || "—"}</strong>
                   </div>
@@ -264,13 +288,26 @@ export default function ConversationDetailsPage() {
                   </div>
 
                   <div>
-                    <span>מקצוע</span>
+                    <span>
+                      {participant?.participantType === "student"
+                        ? "תחום לימודים"
+                        : "מקצוע"}
+                    </span>
                     <strong>{participant?.profession || "—"}</strong>
                   </div>
 
                   <div>
-                    <span>שנות ניסיון</span>
-                    <strong>{participant?.yearsOfExperience ?? "—"}</strong>
+                    <span>
+                      {participant?.participantType === "student"
+                        ? "שנת לימודים"
+                        : "שנות ניסיון"}
+                    </span>
+
+                    <strong>
+                      {participant?.participantType === "student"
+                        ? (participant?.studyYear ?? "—")
+                        : (participant?.yearsOfExperience ?? "—")}
+                    </strong>
                   </div>
 
                   <div>
@@ -584,7 +621,76 @@ export default function ConversationDetailsPage() {
                 <small>מועד מילוי: {formatDate(reflection.submittedAt)}</small>
               </section>
             )}
+            {/* PRE and POST self-assessments */}
 
+            {isHumanConversation &&
+              (conversation.protocolVersion === "3.0" ||
+                preAssessment ||
+                postAssessment) && (
+                <section className="details-card">
+                  <h2>הערכה עצמית – PRE / POST</h2>
+
+                  <p>תשובות המשתתף בסולם 1–5.</p>
+
+                  <div className="details-assessment-wrapper">
+                    <table className="details-assessment-table">
+                      <thead>
+                        <tr>
+                          <th>מדד</th>
+                          <th>PRE</th>
+                          <th>POST</th>
+                          <th>שינוי</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {ASSESSMENT_QUESTIONS.map((question, index) => {
+                          const key = `q${index + 1}`;
+
+                          const pre = preAssessment?.answers?.[key];
+                          const post = postAssessment?.answers?.[key];
+
+                          const hasBoth =
+                            Number.isInteger(pre) &&
+                            Number.isInteger(post) &&
+                            pre >= 1 &&
+                            pre <= 5 &&
+                            post >= 1 &&
+                            post <= 5 &&
+                            preAssessment.questionnaireVersion ===
+                              postAssessment.questionnaireVersion;
+
+                          const change = hasBoth ? post - pre : null;
+
+                          return (
+                            <tr key={key}>
+                              <td>{question}</td>
+                              <td>{pre ?? "—"}</td>
+                              <td>{post ?? "—"}</td>
+
+                              <td dir="ltr">
+                                {change === null
+                                  ? "—"
+                                  : `${change > 0 ? "+" : ""}${change}`}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <p>
+                    מועד מילוי PRE: {formatDate(preAssessment?.submittedAt)}
+                  </p>
+
+                  <p>
+                    מועד מילוי POST: {formatDate(postAssessment?.submittedAt)}
+                  </p>
+
+                  <small>הנתונים משקפים את הערכתו העצמית של המשתתף.</small>
+                </section>
+              )}
             {/* UMUX questionnaire */}
 
             {isHumanConversation && questionnaire && (
