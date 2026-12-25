@@ -16,15 +16,30 @@ import {
 
 import "../../styles/ConversationDetailsPage.css";
 
-const ASSESSMENT_QUESTIONS = [
-  "ביטחון בניהול תשאול טיפולי",
-  "ניסוח שאלות פתוחות ורלוונטיות",
-  "זיהוי צורכי המטופל",
-  "זיהוי דרכי פעולה אפשריות",
-  "התחשבות בהבדלים אישיים",
-  "התמודדות עם מצבים טיפוליים מורכבים",
-  "זיהוי נושאים הדורשים בירור נוסף",
-];
+const ASSESSMENT_QUESTIONS = {
+  "1.0": [
+    "ביטחון בניהול תשאול טיפולי",
+    "ניסוח שאלות פתוחות ורלוונטיות",
+    "זיהוי צורכי המטופל",
+    "זיהוי דרכי פעולה אפשריות",
+    "התחשבות בהבדלים אישיים",
+    "התמודדות עם מצבים טיפוליים מורכבים",
+    "זיהוי נושאים הדורשים בירור נוסף",
+  ],
+
+  "2.0": [
+    "ניסוח מחדש של דברי המטופל",
+    "שאילת שאלות פתוחות",
+    "זיהוי ושיקוף רגשות",
+    "מתן זמן ומרחב לביטוי",
+    "הצעת דרכי פעולה מתאימות",
+    "התאמת התגובה לצורכי המטופל",
+    "בחינת מחשבות, רגשות והתנהגות",
+    "עידוד שיח מעמיק על קשיים",
+    "בחירת דרך להמשך התשאול",
+    "גיבוש תמונה של מצבו הטיפולי",
+  ],
+};
 
 export default function ConversationDetailsPage() {
   const navigate = useNavigate();
@@ -212,7 +227,20 @@ export default function ConversationDetailsPage() {
   const reflection = conversation?.selfReflection;
   const preAssessment = conversation?.preSelfAssessment;
   const postAssessment = conversation?.postSelfAssessment;
+  const assessmentVersion =
+    conversation?.selfAssessmentVersion ??
+    preAssessment?.questionnaireVersion ??
+    postAssessment?.questionnaireVersion ??
+    "1.0";
 
+  const assessmentQuestions = ASSESSMENT_QUESTIONS[assessmentVersion] ?? [];
+
+  const preVersion = preAssessment?.questionnaireVersion ?? "1.0";
+  const postVersion = postAssessment?.questionnaireVersion ?? "1.0";
+
+  const versionMismatch =
+    (preAssessment && preVersion !== assessmentVersion) ||
+    (postAssessment && postVersion !== assessmentVersion);
   const isHumanConversation = conversation?.conversationType === "human_to_ai";
 
   const isAIConversation = conversation?.conversationType === "ai_to_ai";
@@ -678,8 +706,21 @@ export default function ConversationDetailsPage() {
                     <section className="details-card">
                       <h2>הערכה עצמית – PRE / POST</h2>
 
-                      <p>תשובות המשתתף בסולם 1–5.</p>
+                      <p>
+                        תשובות המשתתף בסולם 1–5 | גרסת שאלון:{" "}
+                        {assessmentVersion}
+                      </p>
 
+                      {versionMismatch && (
+                        <p role="alert">
+                          גרסאות השאלונים אינן תואמות. לא ניתן לבצע השוואה
+                          ביניהן.
+                        </p>
+                      )}
+
+                      {assessmentQuestions.length === 0 && (
+                        <p role="alert">גרסת שאלון לא מוכרת.</p>
+                      )}
                       <div className="details-assessment-wrapper">
                         <table className="details-assessment-table">
                           <thead>
@@ -690,23 +731,28 @@ export default function ConversationDetailsPage() {
                               <th>שינוי</th>
                             </tr>
                           </thead>
-
                           <tbody>
-                            {ASSESSMENT_QUESTIONS.map((question, index) => {
+                            {assessmentQuestions.map((question, index) => {
                               const key = `q${index + 1}`;
 
-                              const pre = preAssessment?.answers?.[key];
-                              const post = postAssessment?.answers?.[key];
+                              const pre =
+                                preVersion === assessmentVersion
+                                  ? preAssessment?.answers?.[key]
+                                  : undefined;
+
+                              const post =
+                                postVersion === assessmentVersion
+                                  ? postAssessment?.answers?.[key]
+                                  : undefined;
 
                               const hasBoth =
+                                !versionMismatch &&
                                 Number.isInteger(pre) &&
                                 Number.isInteger(post) &&
                                 pre >= 1 &&
                                 pre <= 5 &&
                                 post >= 1 &&
-                                post <= 5 &&
-                                preAssessment.questionnaireVersion ===
-                                  postAssessment.questionnaireVersion;
+                                post <= 5;
 
                               const change = hasBoth ? post - pre : null;
 

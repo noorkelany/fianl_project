@@ -166,14 +166,26 @@ function escapeCSV(value) {
 
   return `"${text.replace(/"/g, '""')}"`;
 }
+const SELF_ASSESSMENT_VERSIONS = ["1.0", "2.0"];
 
-const SELF_ASSESSMENT_KEYS = Array.from(
-  { length: 7 },
-  (_, index) => `q${index + 1}`,
-);
+const SELF_ASSESSMENT_KEYS = {
+  "1.0": Array.from({ length: 7 }, (_, index) => `q${index + 1}`),
 
-function getAssessmentValues(assessment) {
-  return SELF_ASSESSMENT_KEYS.map((key) => {
+  "2.0": Array.from({ length: 10 }, (_, index) => `q${index + 1}`),
+};
+
+function getAssessmentVersion(assessment) {
+  return assessment ? (assessment.questionnaireVersion ?? "1.0") : null;
+}
+
+function getAssessmentValues(assessment, version) {
+  const keys = SELF_ASSESSMENT_KEYS[version];
+
+  return keys.map((key) => {
+    if (getAssessmentVersion(assessment) !== version) {
+      return null;
+    }
+
     const value = assessment?.answers?.[key];
 
     return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
@@ -181,17 +193,22 @@ function getAssessmentValues(assessment) {
 }
 
 function getAssessmentAverage(assessment) {
-  const values = getAssessmentValues(assessment);
+  const version = getAssessmentVersion(assessment);
+
+  if (!assessment?.submittedAt || !SELF_ASSESSMENT_VERSIONS.includes(version)) {
+    return null;
+  }
+
+  const values = getAssessmentValues(assessment, version);
 
   if (
-    assessment?.questionnaireVersion !== "1.0" ||
-    !assessment?.submittedAt ||
-    values.includes(null)
+    values.includes(null) ||
+    Object.keys(assessment.answers ?? {}).length !== values.length
   ) {
     return null;
   }
 
-  return values.reduce((sum, value) => sum + value, 0) / 7;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 /**
@@ -336,24 +353,30 @@ async function exportCSV(includeTestData = false) {
     "Patient Realism",
     "User Suggestions",
     "Questionnaire Submitted At",
+    "Self Assessment Version",
     "PRE Assessment Version",
     "PRE Submitted At",
-
-    ...SELF_ASSESSMENT_KEYS.map((key) => `PRE ${key.toUpperCase()}`),
-
-    "PRE Average",
-
     "POST Assessment Version",
     "POST Submitted At",
-
-    ...SELF_ASSESSMENT_KEYS.map((key) => `POST ${key.toUpperCase()}`),
-
-    "POST Average",
-
-    ...SELF_ASSESSMENT_KEYS.map((key) => `Change ${key.toUpperCase()}`),
-
-    "Average Change",
     "Valid Assessment Pair",
+
+    ...SELF_ASSESSMENT_VERSIONS.flatMap((version) => {
+      const keys = SELF_ASSESSMENT_KEYS[version];
+
+      return [
+        ...keys.map((key) => `PRE V${version} ${key.toUpperCase()}`),
+
+        `PRE V${version} Average`,
+
+        ...keys.map((key) => `POST V${version} ${key.toUpperCase()}`),
+
+        `POST V${version} Average`,
+
+        ...keys.map((key) => `Change V${version} ${key.toUpperCase()}`),
+
+        `V${version} Average Change`,
+      ];
+    }),
   ];
 
   const rows = data.conversations.map((conversation) => {
@@ -365,8 +388,12 @@ async function exportCSV(includeTestData = false) {
 
     const postAssessment = isHuman ? conversation.postSelfAssessment : null;
 
-    const preValues = getAssessmentValues(preAssessment);
-    const postValues = getAssessmentValues(postAssessment);
+    const preVersion = getAssessmentVersion(preAssessment);
+    const postVersion = getAssessmentVersion(postAssessment);
+
+    const assessmentVersion = isHuman
+      ? (conversation.selfAssessmentVersion ?? preVersion ?? postVersion)
+      : null;
 
     const preAverage = getAssessmentAverage(preAssessment);
     const postAverage = getAssessmentAverage(postAssessment);
@@ -375,6 +402,8 @@ async function exportCSV(includeTestData = false) {
       isHuman &&
       conversation.protocolVersion === "3.0" &&
       conversation.status === "completed" &&
+      preVersion === postVersion &&
+      preVersion === assessmentVersion &&
       preAverage !== null &&
       postAverage !== null;
 
@@ -521,23 +550,47 @@ async function exportCSV(includeTestData = false) {
       questionnaire?.experience?.patientRealism,
       questionnaire?.experience?.suggestions,
       questionnaire?.submittedAt,
-      preAssessment?.questionnaireVersion,
+      assessmentVersion,
+
+      preVersion,
       preAssessment?.submittedAt,
-      ...preValues,
-      preAverage === null ? null : Number(preAverage.toFixed(2)),
 
-      postAssessment?.questionnaireVersion,
+      postVersion,
       postAssessment?.submittedAt,
-      ...postValues,
-      postAverage === null ? null : Number(postAverage.toFixed(2)),
-
-      ...SELF_ASSESSMENT_KEYS.map((key, index) =>
-        validPair ? postValues[index] - preValues[index] : null,
-      ),
-
-      validPair ? Number((postAverage - preAverage).toFixed(2)) : null,
 
       isHuman ? validPair : null,
+
+      ...SELF_ASSESSMENT_VERSIONS.flatMap((version) => {
+        const keys = SELF_ASSESSMENT_KEYS[version];
+
+        const preValues = getAssessmentValues(preAssessment, version);
+
+        const postValues = getAssessmentValues(postAssessment, version);
+
+        const validVersionPair = validPair && assessmentVersion === version;
+
+        return [
+          ...preValues,
+
+          preVersion === version && preAverage !== null
+            ? Number(preAverage.toFixed(2))
+            : null,
+
+          ...postValues,
+
+          postVersion === version && postAverage !== null
+            ? Number(postAverage.toFixed(2))
+            : null,
+
+          ...keys.map((key, index) =>
+            validVersionPair ? postValues[index] - preValues[index] : null,
+          ),
+
+          validVersionPair
+            ? Number((postAverage - preAverage).toFixed(2))
+            : null,
+        ];
+      }),
     ];
   });
 

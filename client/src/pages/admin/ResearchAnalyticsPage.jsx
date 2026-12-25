@@ -35,13 +35,28 @@ const LIN_LABELS = {
 };
 
 const ASSESSMENT_LABELS = {
-  q1: "ביטחון בניהול תשאול טיפולי",
-  q2: "ניסוח שאלות פתוחות ורלוונטיות",
-  q3: "זיהוי צורכי המטופל",
-  q4: "זיהוי דרכי פעולה אפשריות",
-  q5: "התחשבות בהבדלים אישיים",
-  q6: "התמודדות עם מצבים מורכבים",
-  q7: "זיהוי נושאים לבירור נוסף",
+  "1.0": {
+    q1: "ביטחון בניהול תשאול טיפולי",
+    q2: "ניסוח שאלות פתוחות ורלוונטיות",
+    q3: "זיהוי צורכי המטופל",
+    q4: "זיהוי דרכי פעולה אפשריות",
+    q5: "התחשבות בהבדלים אישיים",
+    q6: "התמודדות עם מצבים מורכבים",
+    q7: "זיהוי נושאים לבירור נוסף",
+  },
+
+  "2.0": {
+    q1: "ניסוח מחדש של דברי המטופל",
+    q2: "שאילת שאלות פתוחות",
+    q3: "זיהוי ושיקוף רגשות",
+    q4: "מתן זמן ומרחב לביטוי",
+    q5: "הצעת דרכי פעולה מתאימות",
+    q6: "התאמת התגובה לצורכי המטופל",
+    q7: "בחינת מחשבות, רגשות והתנהגות",
+    q8: "עידוד שיח מעמיק על קשיים",
+    q9: "בחירת דרך להמשך התשאול",
+    q10: "גיבוש תמונה של מצבו הטיפולי",
+  },
 };
 
 const GROUP_LABELS = {
@@ -97,10 +112,18 @@ function FindingBar({ label, finding, color }) {
   );
 }
 
-function SelfAssessmentResults({ data }) {
+function SelfAssessmentResults({ versions }) {
   const [selectedGroup, setSelectedGroup] = useState("overall");
 
+  const [selectedVersion, setSelectedVersion] = useState(() =>
+    versions?.["2.0"] ? "2.0" : "1.0",
+  );
+
+  const data = versions?.[selectedVersion];
+
   const selected = data?.[selectedGroup];
+
+  const labels = ASSESSMENT_LABELS[selectedVersion];
 
   if (!data || !selected) return null;
 
@@ -117,6 +140,25 @@ function SelfAssessmentResults({ data }) {
   return (
     <section className="analytics-panel">
       <h2>השוואת הערכה עצמית – PRE / POST</h2>
+      <label className="assessment-group-filter">
+        גרסת השאלון:
+        <select
+          value={selectedVersion}
+          onChange={(event) => setSelectedVersion(event.target.value)}
+        >
+          <option value="1.0" disabled={!versions?.["1.0"]}>
+            גרסה 1.0 — שאלון קודם (7 שאלות)
+          </option>
+
+          <option value="2.0" disabled={!versions?.["2.0"]}>
+            גרסה 2.0 — שאלון מותאם מחקר (10 שאלות)
+          </option>
+        </select>
+      </label>
+
+      <p className="analytics-warning">
+        תוצאות גרסאות השאלון מוצגות בנפרד ואינן משולבות בחישוב.
+      </p>
 
       <p>
         ממוצעי תשובות בסולם 1–5, על בסיס שיחות שהושלמו וכוללות את שני השאלונים.
@@ -178,8 +220,7 @@ function SelfAssessmentResults({ data }) {
       </div>
 
       <details className="analytics-disclosure">
-        <summary>פירוט ההשוואה לפי כל שבע השאלות</summary>
-
+        <summary>פירוט ההשוואה לפי {selected.questions.length} השאלות</summary>
         <label className="assessment-group-filter">
           קבוצת משתתפים:
           <select
@@ -210,7 +251,7 @@ function SelfAssessmentResults({ data }) {
             <tbody>
               {selected.questions.map((item) => (
                 <tr key={item.question}>
-                  <td>{ASSESSMENT_LABELS[item.question]}</td>
+                  <td>{labels[item.question] ?? item.question}</td>
                   <td>{formatValue(item.averagePre)}</td>
                   <td>{formatValue(item.averagePost)}</td>
                   <td dir="ltr">{formatChange(item.averageChange)}</td>
@@ -510,7 +551,13 @@ export default function ResearchAnalyticsPage() {
               {/* PRE / POST self-assessment */}
 
               {activeSection === "assessment" && (
-                <SelfAssessmentResults data={analytics.selfAssessment} />
+                <SelfAssessmentResults
+                  versions={
+                    analytics.selfAssessmentByVersion ?? {
+                      "1.0": analytics.selfAssessment,
+                    }
+                  }
+                />
               )}
 
               {/* User experience and UMUX */}

@@ -142,6 +142,17 @@ const selfAssessmentAnswer = {
 };
 
 /**
+ * Additional questions required in questionnaire version 2.0.
+ */
+const extendedSelfAssessmentAnswer = {
+  ...selfAssessmentAnswer,
+
+  required: function () {
+    return this.questionnaireVersion === "2.0";
+  },
+};
+
+/**
  * Stores pre-interview and post-interview self-assessments.
  */
 const selfAssessmentSchema = new mongoose.Schema(
@@ -154,11 +165,16 @@ const selfAssessmentSchema = new mongoose.Schema(
       q5: selfAssessmentAnswer,
       q6: selfAssessmentAnswer,
       q7: selfAssessmentAnswer,
+      q8: extendedSelfAssessmentAnswer,
+      q9: extendedSelfAssessmentAnswer,
+      q10: extendedSelfAssessmentAnswer,
     },
 
     questionnaireVersion: {
       type: String,
+      enum: ["1.0", "2.0"],
       default: "1.0",
+      required: true,
     },
 
     submittedAt: {
@@ -189,6 +205,16 @@ const conversationSchema = new mongoose.Schema(
       type: String,
       enum: ["1.0", "2.0", "3.0"],
       default: "1.0",
+      immutable: true,
+    },
+
+    /**
+     * Identifies the self-assessment questionnaire version
+     * assigned to the conversation.
+     */
+    selfAssessmentVersion: {
+      type: String,
+      enum: ["1.0", "2.0"],
       immutable: true,
     },
 

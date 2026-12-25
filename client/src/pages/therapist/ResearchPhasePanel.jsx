@@ -62,6 +62,11 @@ export default function ResearchPhasePanel({ conversation, busy, onAction }) {
         key={phase}
         phase={phase}
         busy={busy}
+        questionnaireVersion={
+          conversation.selfAssessmentVersion ??
+          conversation.preSelfAssessment?.questionnaireVersion ??
+          "1.0"
+        }
         onSubmit={(answers) =>
           onAction(
             phase === "pre_self_assessment"

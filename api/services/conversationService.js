@@ -15,6 +15,7 @@ const feedbackService = require("./feedbackService");
 const questionnaireService = require("./questionnaireService");
 const PATIENT_PROMPT_VERSION = "1.0";
 const RESEARCH_PROTOCOL_VERSION = "3.0";
+const SELF_ASSESSMENT_VERSION = "2.0";
 
 function isTwoRoundResearchProtocol(conversation) {
   return ["2.0", "3.0"].includes(conversation.protocolVersion);
@@ -47,16 +48,40 @@ function getMinimumDuration() {
   return duration;
 }
 /**
- * Validates the seven self-assessment answers.
+ * Returns the questionnaire version assigned to the conversation.
  */
-function validateSelfAssessmentAnswers(answers) {
-  if (!answers || typeof answers !== "object" || Array.isArray(answers)) {
+function getSelfAssessmentVersion(conversation) {
+  return (
+    conversation.selfAssessmentVersion ??
+    conversation.preSelfAssessment?.questionnaireVersion ??
+    "1.0"
+  );
+}
+
+/**
+ * Validates self-assessment answers according to questionnaire version.
+ */
+function validateSelfAssessmentAnswers(answers, questionnaireVersion) {
+  const questionCounts = {
+    "1.0": 7,
+    "2.0": 10,
+  };
+
+  const questionCount = questionCounts[questionnaireVersion];
+
+  if (
+    !Number.isInteger(questionCount) ||
+    !answers ||
+    typeof answers !== "object" ||
+    Array.isArray(answers) ||
+    Object.keys(answers).length !== questionCount
+  ) {
     throw new Error("Invalid self-assessment answers");
   }
 
   const validatedAnswers = {};
 
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= questionCount; i++) {
     const key = `q${i}`;
     const value = answers[key];
 
@@ -88,7 +113,12 @@ async function submitPreSelfAssessment(conversationId, answers) {
     throw new Error("Pre self-assessment is not available");
   }
 
-  const validatedAnswers = validateSelfAssessmentAnswers(answers);
+  const questionnaireVersion = getSelfAssessmentVersion(conversation);
+
+  const validatedAnswers = validateSelfAssessmentAnswers(
+    answers,
+    questionnaireVersion,
+  );
   const now = new Date();
 
   const updatedConversation = await Conversation.findOneAndUpdate(
@@ -108,7 +138,7 @@ async function submitPreSelfAssessment(conversationId, answers) {
       $set: {
         preSelfAssessment: {
           answers: validatedAnswers,
-          questionnaireVersion: "1.0",
+          questionnaireVersion,
           submittedAt: now,
         },
 
@@ -168,7 +198,19 @@ async function submitPostSelfAssessment(conversationId, answers) {
     throw new Error("Self-reflection is required");
   }
 
-  const validatedAnswers = validateSelfAssessmentAnswers(answers);
+  const questionnaireVersion = getSelfAssessmentVersion(conversation);
+
+  if (
+    (conversation.preSelfAssessment.questionnaireVersion ?? "1.0") !==
+    questionnaireVersion
+  ) {
+    throw new Error("Self-assessment questionnaire version mismatch");
+  }
+
+  const validatedAnswers = validateSelfAssessmentAnswers(
+    answers,
+    questionnaireVersion,
+  );
 
   const updatedConversation = await Conversation.findOneAndUpdate(
     {
@@ -181,7 +223,7 @@ async function submitPostSelfAssessment(conversationId, answers) {
       $set: {
         postSelfAssessment: {
           answers: validatedAnswers,
-          questionnaireVersion: "1.0",
+          questionnaireVersion,
           submittedAt: new Date(),
         },
 
@@ -252,6 +294,7 @@ async function startConversation(participantId, scenarioId) {
   const conversation = await Conversation.create({
     conversationType: "human_to_ai",
     protocolVersion: RESEARCH_PROTOCOL_VERSION,
+    selfAssessmentVersion: SELF_ASSESSMENT_VERSION,
 
     participantId,
     scenarioId,
@@ -278,7 +321,7 @@ async function startConversation(participantId, scenarioId) {
     status: "active",
     analysisStatus: "pending",
     workflowStatus: "pending",
-    isTest: true,
+    isTest: process.env.RESEARCH_DATA_MODE !== "research",
 
     model: process.env.OPENAI_MODEL,
     promptVersion: PATIENT_PROMPT_VERSION,

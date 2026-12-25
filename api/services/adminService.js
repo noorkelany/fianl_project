@@ -433,7 +433,9 @@ async function getResearchAnalytics(includeTestData = false) {
   };
 
   const conversations = await Conversation.find(filter)
-    .select("participantId status rounds preSelfAssessment postSelfAssessment")
+    .select(
+      "participantId status rounds selfAssessmentVersion preSelfAssessment postSelfAssessment",
+    )
     .lean();
 
   const completed = conversations.filter((item) => item.status === "completed");
@@ -497,28 +499,34 @@ async function getResearchAnalytics(includeTestData = false) {
     );
   }
 
-  const questionKeys = Array.from({ length: 7 }, (_, index) => `q${index + 1}`);
+  function summarizeSelfAssessment(items, questionnaireVersion) {
+    const questionCount = questionnaireVersion === "2.0" ? 10 : 7;
 
-  function isValidAssessment(assessment) {
-    return Boolean(
-      assessment?.submittedAt &&
-      assessment.questionnaireVersion === "1.0" &&
-      questionKeys.every((key) => {
-        const value = assessment.answers?.[key];
-
-        return Number.isInteger(value) && value >= 1 && value <= 5;
-      }),
+    const questionKeys = Array.from(
+      { length: questionCount },
+      (_, index) => `q${index + 1}`,
     );
-  }
 
-  function assessmentMean(assessment) {
-    return (
-      questionKeys.reduce((sum, key) => sum + assessment.answers[key], 0) /
-      questionKeys.length
-    );
-  }
+    function isValidAssessment(assessment) {
+      return Boolean(
+        assessment?.submittedAt &&
+        (assessment.questionnaireVersion ?? "1.0") === questionnaireVersion &&
+        Object.keys(assessment.answers ?? {}).length === questionCount &&
+        questionKeys.every((key) => {
+          const value = assessment.answers?.[key];
 
-  function summarizeSelfAssessment(items) {
+          return Number.isInteger(value) && value >= 1 && value <= 5;
+        }),
+      );
+    }
+
+    function assessmentMean(assessment) {
+      return (
+        questionKeys.reduce((sum, key) => sum + assessment.answers[key], 0) /
+        questionKeys.length
+      );
+    }
+
     const paired = items.filter(
       (item) =>
         item.status === "completed" &&
@@ -527,6 +535,9 @@ async function getResearchAnalytics(includeTestData = false) {
     );
 
     return {
+      questionnaireVersion,
+      questionCount,
+
       preSubmitted: items.filter((item) =>
         isValidAssessment(item.preSelfAssessment),
       ).length,
@@ -575,19 +586,50 @@ async function getResearchAnalytics(includeTestData = false) {
     };
   }
 
-  const selfAssessment = {
-    overall: summarizeSelfAssessment(conversations),
+  /**
+   * Identifies the self-assessment questionnaire version.
+   */
+  function getAssessmentVersion(item) {
+    return (
+      item.selfAssessmentVersion ??
+      item.preSelfAssessment?.questionnaireVersion ??
+      item.postSelfAssessment?.questionnaireVersion ??
+      "1.0"
+    );
+  }
 
-    professional: summarizeSelfAssessment(
-      conversations.filter(
-        (item) => getParticipantType(item) === "professional",
+  /**
+   * Calculates research results separately for each
+   * self-assessment questionnaire version.
+   */
+  const selfAssessmentByVersion = {};
+
+  for (const version of ["1.0", "2.0"]) {
+    const versionConversations = conversations.filter(
+      (item) => getAssessmentVersion(item) === version,
+    );
+
+    selfAssessmentByVersion[version] = {
+      overall: summarizeSelfAssessment(versionConversations, version),
+
+      professional: summarizeSelfAssessment(
+        versionConversations.filter(
+          (item) => getParticipantType(item) === "professional",
+        ),
+        version,
       ),
-    ),
 
-    student: summarizeSelfAssessment(
-      conversations.filter((item) => getParticipantType(item) === "student"),
-    ),
-  };
+      student: summarizeSelfAssessment(
+        versionConversations.filter(
+          (item) => getParticipantType(item) === "student",
+        ),
+        version,
+      ),
+    };
+  }
+
+  // Maintains compatibility with the existing frontend.
+  const selfAssessment = selfAssessmentByVersion["1.0"];
 
   const analyses = await BiasAnalysis.find({
     analysisType: "therapist_comparison",
@@ -699,6 +741,7 @@ async function getResearchAnalytics(includeTestData = false) {
     rounds,
     participantGroups,
     selfAssessment,
+    selfAssessmentByVersion,
 
     biasAnalysis: {
       total: analyses.length,

@@ -58,6 +58,7 @@ function handleError(error, res) {
     ["Both interview rounds must be completed", 409],
     ["Invalid questionnaire answers", 400],
     ["Invalid self-assessment answers", 400],
+    ["Self-assessment questionnaire version mismatch", 409],
     ["Pre self-assessment is not available", 409],
     ["Post self-assessment is not available", 409],
     ["Pre self-assessment is required", 409],
