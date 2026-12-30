@@ -233,6 +233,7 @@ const conversationSchema = new mongoose.Schema(
       type: String,
       enum: [
         "pre_self_assessment",
+        "scenario_review",
         "round_1",
         "generating_feedback",
         "intermediate_feedback",

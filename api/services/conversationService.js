@@ -22,6 +22,7 @@ function isTwoRoundResearchProtocol(conversation) {
 }
 
 const INTERVIEW_PHASES = {
+  SCENARIO_REVIEW: "scenario_review",
   ROUND_1: "round_1",
   SELF_REFLECTION: "self_reflection",
   GENERATING_FEEDBACK: "generating_feedback",
@@ -142,11 +143,7 @@ async function submitPreSelfAssessment(conversationId, answers) {
           submittedAt: now,
         },
 
-        currentRound: 1,
-        currentPhase: INTERVIEW_PHASES.ROUND_1,
-
-        "rounds.$[round].startedAt": now,
-        "rounds.$[round].status": "active",
+        currentPhase: INTERVIEW_PHASES.SCENARIO_REVIEW,
       },
 
       $inc: {
@@ -154,12 +151,6 @@ async function submitPreSelfAssessment(conversationId, answers) {
       },
     },
     {
-      arrayFilters: [
-        {
-          "round.roundNumber": 1,
-          "round.status": "pending",
-        },
-      ],
       returnDocument: "after",
       runValidators: true,
     },
@@ -170,6 +161,51 @@ async function submitPreSelfAssessment(conversationId, answers) {
   }
 
   return updatedConversation;
+}
+
+/**
+ * Starts the first interview round after
+ * the participant reviews the therapeutic scenario.
+ */
+async function startFirstRound(conversationId) {
+  const updated = await Conversation.findOneAndUpdate(
+    {
+      _id: conversationId,
+      conversationType: "human_to_ai",
+      status: "active",
+      currentPhase: INTERVIEW_PHASES.SCENARIO_REVIEW,
+      "preSelfAssessment.submittedAt": { $ne: null },
+
+      rounds: {
+        $elemMatch: {
+          roundNumber: 1,
+          status: "pending",
+        },
+      },
+    },
+    {
+      $set: {
+        currentRound: 1,
+        currentPhase: INTERVIEW_PHASES.ROUND_1,
+        "rounds.$.startedAt": new Date(),
+        "rounds.$.status": "active",
+      },
+
+      $inc: {
+        __v: 1,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!updated) {
+    throw new Error("Conversation changed. Please retry");
+  }
+
+  return updated;
 }
 
 /**
@@ -1239,6 +1275,7 @@ module.exports = {
   getMinimumDuration,
   submitPostQuestionnaire,
   generateFinalFeedback,
+  startFirstRound,
   submitPreSelfAssessment,
   submitPostSelfAssessment,
 };

@@ -327,7 +327,7 @@ export default function DemographicsPage() {
           )}
 
           <button type="submit" className="primary-button" disabled={isLoading}>
-            {isLoading ? "שומר נתונים..." : "המשך למקרה הטיפולי"}
+            {isLoading ? "שומר נתונים..." : "המשך להערכה עצמית"}{" "}
           </button>
         </form>
       </section>

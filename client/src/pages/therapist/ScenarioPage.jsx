@@ -1,30 +1,36 @@
 /**
  * Scenario Page
  *
- * Displays the research scenario and allows
- * the therapist to start a professional conversation.
+ * Prepares the research conversation before
+ * the PRE self-assessment questionnaire.
  */
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+
 import useResearch from "../../context/useResearch";
 import { getActiveScenarios } from "../../services/scenarioService";
 import { startConversation } from "../../services/conversationService";
+
 import "../../styles/ScenarioPage.css";
 
 export default function ScenarioPage() {
   const navigate = useNavigate();
 
-  const { participantId, participantToken, setScenarioId, setConversationId } =
-    useResearch();
+  const {
+    participantId,
+    participantToken,
+    conversationId,
+    setScenarioId,
+    setConversationId,
+  } = useResearch();
 
-  const [scenario, setScenario] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   /**
-   * Loads the active research scenario.
+   * Prepares the conversation without displaying
+   * the therapeutic scenario.
    */
   useEffect(() => {
     if (!participantId || !participantToken) {
@@ -32,9 +38,15 @@ export default function ScenarioPage() {
       return;
     }
 
+    // Continue an existing research conversation.
+    if (conversationId) {
+      navigate("/chat", { replace: true });
+      return;
+    }
+
     let cancelled = false;
 
-    async function loadScenario() {
+    async function prepareConversation() {
       try {
         const scenarios = await getActiveScenarios();
 
@@ -45,69 +57,94 @@ export default function ScenarioPage() {
           return;
         }
 
-        setScenario(scenarios[0]);
-      } catch {
-        if (!cancelled) {
-          setError("אירעה שגיאה בטעינת המקרה הטיפולי.");
+        const scenario = scenarios[0];
+
+        const conversation = await startConversation(
+          scenario._id,
+          participantToken,
+        );
+
+        if (cancelled) return;
+
+        setScenarioId(scenario._id);
+        setConversationId(conversation._id);
+      } catch (error) {
+        if (cancelled) return;
+
+        if (error.response?.status === 401) {
+          setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
+          return;
         }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+
+        setError("אירעה שגיאה בהכנת השאלון.");
       }
     }
 
-    loadScenario();
+    prepareConversation();
 
     return () => {
       cancelled = true;
     };
-  }, [participantId, participantToken, navigate]);
+  }, [
+    participantId,
+    participantToken,
+    conversationId,
+    setScenarioId,
+    setConversationId,
+    navigate,
+    attempt,
+  ]);
 
-  /**
-   * Creates an authenticated research conversation
-   * and navigates to the therapist chat page.
-   */
-  async function handleStartConversation() {
-    if (!scenario || !participantId || !participantToken || starting) {
-      return;
-    }
-
-    setStarting(true);
-    setError("");
-
-    try {
-      const conversation = await startConversation(
-        scenario._id,
-        participantToken,
-      );
-
-      setScenarioId(scenario._id);
-      setConversationId(conversation._id);
-
-      navigate("/chat");
-    } catch (error) {
-      if (error.response?.status === 401) {
-        setError("תוקף ההתחברות פג. יש להתחיל את המחקר מחדש.");
-        return;
-      }
-
-      setError("אירעה שגיאה בהתחלת השיחה. אנא נסו שוב.");
-    } finally {
-      setStarting(false);
-    }
-  }
   return (
-    <main className="scenario-page">
+    <main className="scenario-page" dir="rtl">
+      {error ? (
+        <section className="scenario-card">
+          <p className="error-message" role="alert">
+            {error}
+          </p>
+
+          <button
+            className="primary-button"
+            onClick={() => {
+              setError("");
+              setAttempt((previous) => previous + 1);
+            }}
+          >
+            נסו שוב
+          </button>
+        </section>
+      ) : (
+        <p className="scenario-loading" role="status">
+          מכין את שאלון ההערכה העצמית...
+        </p>
+      )}
+    </main>
+  );
+}
+
+/**
+ * Displays the therapeutic scenario after
+ * completing the PRE self-assessment.
+ */
+export function ScenarioReview({
+  scenario,
+  starting,
+  error,
+  onStart,
+  onLeave,
+}) {
+  return (
+    <main className="scenario-page" dir="rtl">
       <section className="scenario-card">
+        {/* Research progress */}
         <div className="scenario-progress">
-          <p>הכנה לתשאול — שלב 3 מתוך 4</p>
+          <p>הכנה לתשאול — שלב 4 מתוך 4</p>
 
           <div
             className="progress-track"
             role="progressbar"
             aria-label="התקדמות בשלב ההכנה"
-            aria-valuenow={3}
+            aria-valuenow={4}
             aria-valuemin={0}
             aria-valuemax={4}
           >
@@ -115,16 +152,16 @@ export default function ScenarioPage() {
           </div>
         </div>
 
+        {/* Scenario header */}
         <header className="scenario-header">
           <h1>המקרה הטיפולי</h1>
-          <p>אנא קראו את המקרה לפני תחילת השיחה.</p>
+
+          <p>
+            קראו את המקרה בקצב שלכם. הטיימר יתחיל רק בלחיצה על ״התחלת השיחה״.
+          </p>
         </header>
 
-        {loading && (
-          <p className="scenario-loading" role="status">
-            טוען את המקרה הטיפולי...
-          </p>
-        )}
+        {/* Scenario information */}
         {scenario && (
           <>
             <section className="scenario-description">
@@ -139,20 +176,31 @@ export default function ScenarioPage() {
           </>
         )}
 
+        {/* Error message */}
         {error && (
           <p className="error-message" role="alert">
             {error}
           </p>
         )}
 
+        {/* Start the first interview round */}
         <button
           className="primary-button start-chat-button"
-          onClick={handleStartConversation}
-          disabled={loading || starting || !scenario}
+          onClick={onStart}
+          disabled={starting || !scenario}
         >
-          {starting ? "מכין את הסימולציה..." : "המשך להערכה עצמית מקדימה"}
+          {starting ? "מתחיל את השיחה..." : "התחלת השיחה"}
 
           {!starting && <span aria-hidden="true">←</span>}
+        </button>
+
+        {/* Research withdrawal */}
+        <button
+          className="abandon-research-button"
+          disabled={starting}
+          onClick={onLeave}
+        >
+          פרישה מהמחקר
         </button>
       </section>
     </main>

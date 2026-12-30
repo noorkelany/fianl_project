@@ -441,7 +441,7 @@ router.post(
 /**
  * POST /api/conversations/:conversationId/self-assessment/pre
  *
- * Stores the PRE questionnaire and starts the first round.
+ *  * Stores the PRE questionnaire before scenario review.
  */
 router.post(
   "/:conversationId/self-assessment/pre",
@@ -458,6 +458,31 @@ router.post(
 
       return res.status(200).json({
         message: "Pre self-assessment saved successfully",
+        conversation,
+      });
+    } catch (error) {
+      return handleError(error, res);
+    }
+  },
+);
+
+/**
+ * POST /api/conversations/:conversationId/rounds/1/start
+ *
+ * Starts the first interview round after
+ * reviewing the therapeutic scenario.
+ */
+router.post(
+  "/:conversationId/rounds/1/start",
+  verifyConversationOwnership,
+  async (req, res) => {
+    try {
+      const conversation = await conversationService.startFirstRound(
+        req.params.conversationId,
+      );
+
+      return res.status(200).json({
+        message: "First interview round started successfully",
         conversation,
       });
     } catch (error) {

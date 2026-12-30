@@ -227,3 +227,17 @@ export async function submitPostSelfAssessment(conversationId, answers, token) {
 
   return response.data.conversation;
 }
+
+/**
+ * Starts the first interview round after
+ * reviewing the therapeutic scenario.
+ */
+export async function startFirstRound(conversationId, token) {
+  const response = await api.post(
+    `/conversations/${conversationId}/rounds/1/start`,
+    {},
+    getAuthConfig(token),
+  );
+
+  return response.data.conversation;
+}

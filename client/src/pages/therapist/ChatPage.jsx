@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 
 import useResearch from "../../context/useResearch";
 import ResearchPhasePanel from "./ResearchPhasePanel";
+import { ScenarioReview } from "./ScenarioPage";
 import "../../styles/ChatPage.css";
 
 import {
@@ -24,6 +25,7 @@ import {
   generateFinalFeedback,
   abandonConversation,
   endConversation,
+  startFirstRound,
   submitPreSelfAssessment,
   submitPostSelfAssessment,
 } from "../../services/conversationService";
@@ -33,7 +35,8 @@ import { getScenarioById } from "../../services/scenarioService";
 export default function ChatPage() {
   const navigate = useNavigate();
 
-  const { conversationId, scenarioId, participantToken } = useResearch();
+  const { conversationId, scenarioId, participantToken, resetResearch } =
+    useResearch();
 
   const [conversation, setConversation] = useState(null);
   const [scenario, setScenario] = useState(null);
@@ -134,10 +137,10 @@ export default function ChatPage() {
     }
 
     if (conversation?.status === "abandoned") {
+      resetResearch();
       navigate("/", { replace: true });
     }
-  }, [conversation?.status, navigate]);
-
+  }, [conversation?.status, navigate, resetResearch]);
   /**
    * Updates the timer for the current interview round.
    */
@@ -224,6 +227,14 @@ export default function ChatPage() {
             : currentRound === 1
               ? await completeFirstRound(conversationId, participantToken)
               : await completeSecondRound(conversationId, participantToken);
+          break;
+        case "startFirstRound":
+          updatedConversation = await startFirstRound(
+            conversationId,
+            participantToken,
+          );
+
+          setScenarioOpen(false);
           break;
         case "preSelfAssessment":
           updatedConversation = await submitPreSelfAssessment(
@@ -385,6 +396,21 @@ export default function ChatPage() {
     }
   }
 
+  /**
+   * Displays the therapeutic scenario after the PRE
+   * questionnaire and before the first interview round.
+   */
+  if (phase === "scenario_review" && conversation?.status === "active") {
+    return (
+      <ScenarioReview
+        scenario={scenario}
+        starting={!!busy || leaving}
+        error={error}
+        onStart={() => handleAction("startFirstRound")}
+        onLeave={handleAbandon}
+      />
+    );
+  }
   return (
     <main className="chat-page" dir="rtl">
       <section className="chat-container">

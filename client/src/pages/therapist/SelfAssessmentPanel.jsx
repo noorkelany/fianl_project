@@ -105,7 +105,7 @@ export default function SelfAssessmentPanel({
   return (
     <section className="self-assessment-panel" dir="rtl">
       {isPre && (
-        <span className="assessment-stage">הכנה לתשאול — שלב 4 מתוך 4</span>
+        <span className="assessment-stage">הכנה לתשאול — שלב 3 מתוך 4</span>
       )}
 
       <h2>{isPre ? "הערכה עצמית לפני התשאול" : "הערכה עצמית לאחר התשאול"}</h2>
@@ -164,7 +164,11 @@ export default function SelfAssessmentPanel({
 
           {isLastQuestion ? (
             <button type="submit" disabled={!allAnswered || busy}>
-              {busy ? "שומר נתונים..." : isPre ? "התחלת התשאול" : "שמירה והמשך"}
+              {busy
+                ? "שומר נתונים..."
+                : isPre
+                  ? "שמירה והמשך למקרה הטיפולי"
+                  : "שמירה והמשך"}{" "}
             </button>
           ) : (
             <button
