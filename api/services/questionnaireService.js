@@ -1,82 +1,96 @@
 /**
  * Questionnaire Service
  *
- * Validates UMUX responses, calculates usability
- * scores, and stores research questionnaires.
+ * Validates UEQ-S responses, calculates user
+ * experience scores, and stores the questionnaire.
  */
 
 const Questionnaire = require("../models/Questionnaire");
 
 /**
- * Validates the four UMUX answers.
+ * Defines the eight UEQ-S questionnaire items.
  */
-function validateUMUXAnswers(answers) {
-  if (!answers || typeof answers !== "object") {
-    throw new Error("Invalid questionnaire answers");
-  }
+const UEQS_KEYS = ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8"];
 
-  const { q1, q2, q3, q4 } = answers;
-
-  const values = [q1, q2, q3, q4];
-
+/**
+ * Validates all eight UEQ-S answers.
+ */
+function validateUEQSAnswers(answers) {
   if (
-    !values.every(
-      (value) => Number.isInteger(value) && value >= 1 && value <= 7,
-    )
+    !answers ||
+    typeof answers !== "object" ||
+    Array.isArray(answers) ||
+    Object.keys(answers).length !== UEQS_KEYS.length
   ) {
     throw new Error("Invalid questionnaire answers");
   }
 
-  return { q1, q2, q3, q4 };
+  const validatedAnswers = {};
+
+  for (const key of UEQS_KEYS) {
+    const value = answers[key];
+
+    if (
+      !Object.hasOwn(answers, key) ||
+      !Number.isInteger(value) ||
+      value < 1 ||
+      value > 7
+    ) {
+      throw new Error("Invalid questionnaire answers");
+    }
+
+    validatedAnswers[key] = value;
+  }
+
+  return validatedAnswers;
 }
 
 /**
- * Calculates the UMUX score on a scale of 0–100.
- * Questions 2 and 4 are reverse-scored.
+ * Calculates the arithmetic mean.
  */
-function calculateUMUXScore(answers) {
-  const { q1, q2, q3, q4 } = validateUMUXAnswers(answers);
-
-  return ((q1 - 1 + (7 - q2) + (q3 - 1) + (7 - q4)) / 24) * 100;
+function calculateMean(values) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 /**
- * Validates additional user experience answers.
+ * Calculates UEQ-S scores according to
+ * Schrepp et al. (2017).
+ *
+ * Raw answers: 1 to 7.
+ * Converted scores: -3 to +3.
+ *
+ * Items 1-4: Pragmatic Quality.
+ * Items 5-8: Hedonic Quality.
+ * Items 1-8: Overall User Experience.
  */
-function validateExperienceAnswers(experience) {
-  if (!experience || typeof experience !== "object") {
-    throw new Error("Invalid experience answers");
-  }
+function calculateUEQSScores(answers) {
+  const validatedAnswers = validateUEQSAnswers(answers);
 
-  const { feedbackUsefulness, patientRealism, suggestions = "" } = experience;
+  // Convert answers from 1–7 to -3–+3.
+  const convertedAnswers = UEQS_KEYS.map((key) => validatedAnswers[key] - 4);
 
-  const ratings = [feedbackUsefulness, patientRealism];
+  // Calculate Pragmatic Quality.
+  const pragmaticQuality = calculateMean(convertedAnswers.slice(0, 4));
 
-  if (
-    !ratings.every(
-      (value) => Number.isInteger(value) && value >= 1 && value <= 7,
-    )
-  ) {
-    throw new Error("Invalid experience answers");
-  }
+  // Calculate Hedonic Quality.
+  const hedonicQuality = calculateMean(convertedAnswers.slice(4, 8));
 
-  if (typeof suggestions !== "string" || suggestions.length > 2000) {
-    throw new Error("Invalid experience answers");
-  }
+  // Calculate Overall User Experience.
+  const overallScore = calculateMean(convertedAnswers);
 
   return {
-    feedbackUsefulness,
-    patientRealism,
-    suggestions: suggestions.trim(),
+    pragmaticQuality,
+    hedonicQuality,
+    overallScore,
   };
 }
 
 /**
- * Stores the UMUX questionnaire.
+ * Stores the UEQ-S questionnaire.
  *
  * Must be called for an authorized conversation.
  */
-async function saveUMUX(conversation, answers, experience, session) {
+async function saveUEQS(conversation, answers, session) {
   if (
     !["2.0", "3.0"].includes(conversation.protocolVersion) ||
     conversation.status !== "active" ||
@@ -85,28 +99,29 @@ async function saveUMUX(conversation, answers, experience, session) {
     throw new Error("Questionnaire is not available");
   }
 
-  const validatedAnswers = validateUMUXAnswers(answers);
-  const validatedExperience = validateExperienceAnswers(experience);
-  const score = calculateUMUXScore(validatedAnswers);
+  // Validate questionnaire answers.
+  const validatedAnswers = validateUEQSAnswers(answers);
 
+  // Calculate the three UEQ-S scores.
+  const scores = calculateUEQSScores(validatedAnswers);
+
+  // Store the questionnaire and prevent duplicates.
   const questionnaire = await Questionnaire.findOneAndUpdate(
     {
       conversationId: conversation._id,
-      questionnaireType: "UMUX",
+      questionnaireType: "UEQ-S",
     },
     {
       $setOnInsert: {
         participantId: conversation.participantId,
         conversationId: conversation._id,
-        questionnaireType: "UMUX",
+        questionnaireType: "UEQ-S",
         questionnaireVersion: "1.0",
         answers: validatedAnswers,
-        experience: validatedExperience,
-        score,
+        scores,
         submittedAt: new Date(),
       },
     },
-
     {
       upsert: true,
       returnDocument: "after",
@@ -119,7 +134,7 @@ async function saveUMUX(conversation, answers, experience, session) {
 }
 
 module.exports = {
-  validateUMUXAnswers,
-  calculateUMUXScore,
-  saveUMUX,
+  validateUEQSAnswers,
+  calculateUEQSScores,
+  saveUEQS,
 };

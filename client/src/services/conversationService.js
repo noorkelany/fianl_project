@@ -157,19 +157,13 @@ export async function completeSecondRound(conversationId, token) {
 
   return response.data.conversation;
 }
-
 /**
- * Submits the UMUX usability questionnaire.
+ * Submits the UEQ-S user experience questionnaire.
  */
-export async function submitPostQuestionnaire(
-  conversationId,
-  answers,
-  experience,
-  token,
-) {
+export async function submitPostQuestionnaire(conversationId, answers, token) {
   const response = await api.post(
     `/conversations/${conversationId}/questionnaire`,
-    { answers, experience },
+    { answers },
     getAuthConfig(token),
   );
 

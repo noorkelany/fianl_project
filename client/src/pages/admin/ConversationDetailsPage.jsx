@@ -874,76 +874,62 @@ export default function ConversationDetailsPage() {
                 )}
               </div>
             )}
-
-            {activeTab === "experience" && (
+            {/* UEQ-S questionnaire results */}
+            {activeTab === "experience" && isHumanConversation && (
               <div className="details-pane">
-                {/* UMUX questionnaire */}
-
-                {isHumanConversation && questionnaire && (
+                {questionnaire?.questionnaireType === "UEQ-S" ? (
                   <section className="details-card">
-                    <h2>שאלון חוויית השימוש</h2>
+                    <h2>חוויית השימוש – UEQ-S</h2>
 
-                    <div className="details-umux-score">
-                      <span>ציון UMUX</span>
-                      <strong>
-                        {Number.isFinite(questionnaire.score)
-                          ? questionnaire.score.toFixed(1)
-                          : "—"}{" "}
-                        / 100
-                      </strong>
+                    <p>
+                      טווח הציונים הוא בין <bdi dir="ltr">−3</bdi> ל־
+                      <bdi dir="ltr">+3</bdi>.
+                    </p>
+
+                    {/* UEQ-S scores */}
+                    <div className="details-grid">
+                      {[
+                        ["איכות שימושית", "pragmaticQuality"],
+                        ["איכות חווייתית", "hedonicQuality"],
+                        ["ציון כולל", "overallScore"],
+                      ].map(([label, key]) => {
+                        const score = questionnaire.scores?.[key];
+
+                        return (
+                          <div key={key}>
+                            <span>{label}</span>
+
+                            <strong dir="ltr">
+                              {Number.isFinite(score) ? score.toFixed(2) : "—"}
+                            </strong>
+                          </div>
+                        );
+                      })}
                     </div>
 
+                    {/* Individual questionnaire answers */}
+                    <h3>תשובות המשתתף בסולם 1–7</h3>
+
                     <div className="details-grid">
-                      {[1, 2, 3, 4].map((number) => (
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((number) => (
                         <div key={number}>
-                          <span>סעיף UMUX {number}</span>
+                          <span>פריט {number}</span>
+
                           <strong>
-                            {questionnaire.answers?.[`q${number}`] ?? "—"} / 7
+                            {questionnaire.answers?.[`q${number}`] ?? "—"}
                           </strong>
                         </div>
                       ))}
                     </div>
 
-                    {questionnaire.experience && (
-                      <>
-                        <h3>הערכה נוספת של חוויית המשתמש</h3>
-
-                        <div className="details-grid">
-                          <div>
-                            <span>תרומת משוב ה-AI</span>
-                            <strong>
-                              {questionnaire.experience.feedbackUsefulness ??
-                                "—"}{" "}
-                              / 7
-                            </strong>
-                          </div>
-
-                          <div>
-                            <span>מציאותיות המטופל המדומה</span>
-                            <strong>
-                              {questionnaire.experience.patientRealism ?? "—"} /
-                              7
-                            </strong>
-                          </div>
-                        </div>
-
-                        <h3>הצעות לשיפור</h3>
-
-                        <p className="details-feedback-summary">
-                          {questionnaire.experience.suggestions ||
-                            "לא נכתבו הצעות לשיפור."}
-                        </p>
-                      </>
-                    )}
-
-                    <small>
-                      מועד מילוי: {formatDate(questionnaire.submittedAt)}
-                    </small>
+                    {/* Submission date */}
+                    <p>
+                      מועד מילוי השאלון {formatDate(questionnaire.submittedAt)}
+                    </p>
                   </section>
-                )}
-                {!questionnaire && (
+                ) : (
                   <p className="details-card details-empty">
-                    טרם נשמר שאלון חוויית שימוש בשיחה זו.
+                    אין שאלון UEQ-S לשיחה זו.
                   </p>
                 )}
               </div>

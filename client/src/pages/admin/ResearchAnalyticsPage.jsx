@@ -317,13 +317,11 @@ export default function ResearchAnalyticsPage() {
     };
   }, [token, includeTestData, navigate, logout]);
 
-  function formatScore(value, maximum) {
-    return value == null ? (
-      "אין נתונים"
+  function formatScore(value) {
+    return Number.isFinite(value) ? (
+      <bdi dir="ltr">{value.toFixed(2)}</bdi>
     ) : (
-      <bdi dir="ltr">
-        {value} / {maximum}
-      </bdi>
+      "אין נתונים"
     );
   }
 
@@ -559,85 +557,44 @@ export default function ResearchAnalyticsPage() {
                   }
                 />
               )}
-
-              {/* User experience and UMUX */}
+              {/* UEQ-S user experience analysis */}
 
               {activeSection === "experience" && (
-                <>
-                  <section className="analytics-panel">
-                    <h2>תוצאות שאלוני חוויית השימוש</h2>
+                <section className="analytics-panel">
+                  <h2>תוצאות שאלון חוויית השימוש – UEQ-S</h2>
 
-                    <div className="analytics-grid">
-                      <article className="analytics-stat">
-                        <h3>ממוצע UMUX</h3>
+                  <p>
+                    מספר שאלונים שנכללו בניתוח: {analytics.questionnaires.total}
+                  </p>
 
-                        <strong>
-                          {formatScore(
-                            analytics.questionnaires.averageUMUX,
-                            100,
-                          )}
-                        </strong>
-                      </article>
+                  {analytics.questionnaires.total > 0 ? (
+                    <>
+                      <p>
+                        טווח הממוצעים הוא בין <bdi dir="ltr">−3</bdi> ל־
+                        <bdi dir="ltr">+3</bdi>.
+                      </p>
 
-                      <article className="analytics-stat">
-                        <h3>שימושיות משוב הביניים</h3>
+                      <div className="analytics-grid">
+                        {[
+                          ["איכות שימושית", "averagePragmaticQuality"],
+                          ["איכות חווייתית", "averageHedonicQuality"],
+                          ["ציון כולל", "averageOverallScore"],
+                        ].map(([label, key]) => (
+                          <article className="analytics-stat" key={key}>
+                            <h3>{label}</h3>
 
-                        <strong>
-                          {formatScore(
-                            analytics.questionnaires.averageFeedbackUsefulness,
-                            7,
-                          )}
-                        </strong>
-                      </article>
-
-                      <article className="analytics-stat">
-                        <h3>מציאותיות המטופל המדומה</h3>
-
-                        <strong>
-                          {formatScore(
-                            analytics.questionnaires.averagePatientRealism,
-                            7,
-                          )}
-                        </strong>
-                      </article>
-                    </div>
-                  </section>
-
-                  <section className="analytics-panel">
-                    <h2>הצעות המשתתפים לשיפור המערכת</h2>
-
-                    <p>
-                      מספר הצעות:{" "}
-                      {analytics.questionnaires.suggestions?.length ?? 0}
-                    </p>
-
-                    {analytics.questionnaires.suggestions?.length > 0 ? (
-                      analytics.questionnaires.suggestions.map((item) => (
-                        <article
-                          className="analytics-bias-card"
-                          key={item.conversationId}
-                        >
-                          <p>{item.text}</p>
-
-                          <button
-                            className="analytics-button"
-                            onClick={() =>
-                              navigate(
-                                `/admin/conversations/${item.conversationId}`,
-                              )
-                            }
-                          >
-                            צפייה בפרטי השיחה
-                          </button>
-                        </article>
-                      ))
-                    ) : (
-                      <p>טרם התקבלו הצעות לשיפור.</p>
-                    )}
-                  </section>
-                </>
+                            <strong>
+                              {formatScore(analytics.questionnaires[key])}
+                            </strong>
+                          </article>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p>אין שאלוני UEQ-S שהושלמו עבור הסינון הנוכחי.</p>
+                  )}
+                </section>
               )}
-
               {/* Interview rounds */}
 
               {activeSection === "rounds" && (

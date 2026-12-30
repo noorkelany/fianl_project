@@ -1,20 +1,73 @@
 import { useState } from "react";
 import SelfAssessmentPanel from "./SelfAssessmentPanel";
 
-const UMUX_QUESTIONS = [
-  "יכולות המערכת עונות על הדרישות שלי.",
-  "השימוש במערכת הוא חוויה מתסכלת.",
-  "המערכת קלה לשימוש.",
-  "אני נדרש/ת להשקיע זמן רב מדי בתיקון דברים במערכת.",
+/**
+ * UEQ-S questionnaire.
+ * Official Hebrew version.
+ * Schrepp et al. (2017).
+ */
+const UEQS_QUESTIONS = [
+  {
+    key: "q1",
+    negative: "מכשילות",
+    positive: "תומכות",
+  },
+  {
+    key: "q2",
+    negative: "מסובכים",
+    positive: "קלים",
+  },
+  {
+    key: "q3",
+    negative: "לא יעיל",
+    positive: "יעיל",
+  },
+  {
+    key: "q4",
+    negative: "מבלבלים",
+    positive: "ברורים",
+  },
+  {
+    key: "q5",
+    negative: "משעממים",
+    positive: "מלהיבים",
+  },
+  {
+    key: "q6",
+    negative: "לא מעניינים",
+    positive: "מעניינים",
+  },
+  {
+    key: "q7",
+    negative: "שגרתיים",
+    positive: "פורצי דרך",
+  },
+  {
+    key: "q8",
+    negative: "רגילים",
+    positive: "בחזית החדשנות",
+  },
 ];
 
+/**
+ * Displays AI-generated feedback.
+ */
 function FeedbackCard({ feedback }) {
   if (!feedback) return null;
 
   const sections = [
-    { title: "חוזקות", items: feedback.strengths },
-    { title: "נקודות לשיפור", items: feedback.improvements },
-    { title: "שאלות מומלצות", items: feedback.suggestedQuestions },
+    {
+      title: "חוזקות",
+      items: feedback.strengths,
+    },
+    {
+      title: "נקודות לשיפור",
+      items: feedback.improvements,
+    },
+    {
+      title: "שאלות מומלצות",
+      items: feedback.suggestedQuestions,
+    },
   ];
 
   return (
@@ -36,26 +89,35 @@ function FeedbackCard({ feedback }) {
   );
 }
 
+/**
+ * Manages the research phases outside
+ * the therapeutic interview rounds.
+ */
 export default function ResearchPhasePanel({ conversation, busy, onAction }) {
+  // Self-reflection answers.
   const [reflection, setReflection] = useState({
     strengths: "",
     missingTopics: "",
     plannedImprovements: "",
   });
 
+  // UEQ-S questionnaire answers.
   const [answers, setAnswers] = useState({});
-  const [experience, setExperience] = useState({
-    feedbackUsefulness: null,
-    patientRealism: null,
-    suggestions: "",
-  });
-  const [questionIndex, setQuestionIndex] = useState(0);
 
   const phase = conversation.currentPhase;
-  const questionKey = `q${questionIndex + 1}`;
-  const answeredCount = Object.keys(answers).length;
 
-  // PRE and POST self-assessment phases.
+  // Count valid questionnaire answers.
+  const answeredCount = UEQS_QUESTIONS.filter(({ key }) => {
+    const value = answers[key];
+
+    return Number.isInteger(value) && value >= 1 && value <= 7;
+  }).length;
+
+  const allAnswered = answeredCount === UEQS_QUESTIONS.length;
+
+  /**
+   * PRE and POST self-assessment phases.
+   */
   if (phase === "pre_self_assessment" || phase === "post_self_assessment") {
     return (
       <SelfAssessmentPanel
@@ -78,7 +140,10 @@ export default function ResearchPhasePanel({ conversation, busy, onAction }) {
       />
     );
   }
-  // Self-reflection phase.
+
+  /**
+   * Self-reflection phase.
+   */
   if (phase === "self_reflection") {
     const fields = [
       {
@@ -139,7 +204,9 @@ export default function ResearchPhasePanel({ conversation, busy, onAction }) {
     );
   }
 
-  // Intermediate feedback generation.
+  /**
+   * Intermediate feedback generation.
+   */
   if (phase === "generating_feedback") {
     return (
       <section className="research-phase-panel">
@@ -156,7 +223,9 @@ export default function ResearchPhasePanel({ conversation, busy, onAction }) {
     );
   }
 
-  // Intermediate feedback display.
+  /**
+   * Intermediate feedback display.
+   */
   if (phase === "intermediate_feedback") {
     return (
       <section className="research-phase-panel">
@@ -175,142 +244,116 @@ export default function ResearchPhasePanel({ conversation, busy, onAction }) {
     );
   }
 
-  // UMUX questionnaire.
+  /**
+   * UEQ-S user experience questionnaire.
+   */
   if (phase === "post_questionnaire") {
-    const experienceQuestions = [
-      "באיזו מידה המלצות ה-AI סייעו לך לדייק את התשאול בסבב השני?",
-      "באיזו מידה השיחה עם המטופל המדומה הרגישה מציאותית?",
-      "מה היית מציע/ה לשפר במערכת?",
-    ];
-
-    const isUMUX = questionIndex < 4;
-    const isOpenQuestion = questionIndex === 6;
-
-    const experienceKey =
-      questionIndex === 4 ? "feedbackUsefulness" : "patientRealism";
-
-    const selectedValue = isUMUX
-      ? answers[questionKey]
-      : experience[experienceKey];
-
     return (
-      <section className="research-phase-panel">
-        <h2>
-          {isUMUX
-            ? "שאלון חוויית שימוש – UMUX"
-            : "שאלות נוספות על חוויית השימוש"}
-        </h2>
+      <section className="research-phase-panel ueqs-panel" dir="rtl">
+        {/* Questionnaire header */}
+        <header className="ueqs-header">
+          <h2>שאלון חוויית משתמש – UEQ-S</h2>
 
-        <progress value={questionIndex + 1} max={7} />
+          <p>
+            בכל שורה בחרו את הנקודה הקרובה ביותר לתיאור שמתאים לחוויית השימוש
+            שלכם במערכת. הנקודה האמצעית מייצגת עמדה ניטרלית.
+          </p>
+        </header>
 
-        <p>שאלה {questionIndex + 1} מתוך 7</p>
+        {/* Questionnaire progress */}
+        <div className="ueqs-progress">
+          <progress
+            value={answeredCount}
+            max={UEQS_QUESTIONS.length}
+            aria-label="התקדמות בשאלון"
+          />
 
-        <h3>
-          {isUMUX
-            ? UMUX_QUESTIONS[questionIndex]
-            : experienceQuestions[questionIndex - 4]}
-        </h3>
-
-        {isOpenQuestion ? (
-          <label className="reflection-field">
-            תשובה חופשית (לא חובה)
-            <textarea
-              rows={5}
-              maxLength={2000}
-              disabled={busy}
-              value={experience.suggestions}
-              placeholder="כתבו את ההצעות שלכם כאן..."
-              onChange={(event) =>
-                setExperience((previous) => ({
-                  ...previous,
-                  suggestions: event.target.value,
-                }))
-              }
-            />
-          </label>
-        ) : (
-          <>
-            <div className="questionnaire-scale">
-              {[1, 2, 3, 4, 5, 6, 7].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  disabled={busy}
-                  aria-pressed={selectedValue === value}
-                  className={
-                    selectedValue === value
-                      ? "scale-button selected"
-                      : "scale-button"
-                  }
-                  onClick={() => {
-                    if (isUMUX) {
-                      setAnswers((previous) => ({
-                        ...previous,
-                        [questionKey]: value,
-                      }));
-                    } else {
-                      setExperience((previous) => ({
-                        ...previous,
-                        [experienceKey]: value,
-                      }));
-                    }
-                  }}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-
-            <div className="scale-labels">
-              <span>{isUMUX ? "כלל לא מסכים/ה" : "כלל לא"}</span>
-
-              <span>{isUMUX ? "מסכים/ה מאוד" : "במידה רבה מאוד"}</span>
-            </div>
-          </>
-        )}
-
-        <div className="questionnaire-navigation">
-          <button
-            className="phase-button"
-            disabled={busy || questionIndex === 0}
-            onClick={() => setQuestionIndex((previous) => previous - 1)}
-          >
-            הקודם
-          </button>
-
-          {questionIndex < 6 ? (
-            <button
-              className="phase-button"
-              disabled={busy || !selectedValue}
-              onClick={() => setQuestionIndex((previous) => previous + 1)}
-            >
-              הבא
-            </button>
-          ) : (
-            <button
-              className="phase-button"
-              disabled={
-                busy ||
-                answeredCount !== 4 ||
-                !experience.feedbackUsefulness ||
-                !experience.patientRealism
-              }
-              onClick={() =>
-                onAction("questionnaire", {
-                  answers,
-                  experience,
-                })
-              }
-            >
-              {busy ? "שומר..." : "שליחת השאלון"}
-            </button>
-          )}
+          <p aria-live="polite">
+            נענו {answeredCount} מתוך {UEQS_QUESTIONS.length} שאלות
+          </p>
         </div>
+
+        {/* Questionnaire form */}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+
+            if (!busy && allAnswered) {
+              onAction("questionnaire", { answers });
+            }
+          }}
+        >
+          <div className="ueqs-questions">
+            {UEQS_QUESTIONS.map(({ key, negative, positive }, index) => (
+              <fieldset key={key} className="ueqs-question" disabled={busy}>
+                <legend className="ueqs-question-number">
+                  שאלה {index + 1}
+                </legend>
+
+                {/* Negative to positive scale */}
+                <div className="ueqs-scale-row" dir="ltr">
+                  <span className="ueqs-label ueqs-negative" dir="rtl">
+                    {negative}
+                  </span>
+
+                  {/* Seven response options */}
+                  <div className="ueqs-scale-options">
+                    {[1, 2, 3, 4, 5, 6, 7].map((value) => (
+                      <label
+                        key={value}
+                        className={
+                          answers[key] === value
+                            ? "ueqs-option selected"
+                            : "ueqs-option"
+                        }
+                      >
+                        <span className="ueqs-option-number">{value}</span>
+                        <input
+                          type="radio"
+                          name={key}
+                          value={value}
+                          required
+                          checked={answers[key] === value}
+                          aria-label={`${negative} עד ${positive}, ${value} מתוך 7`}
+                          onChange={() =>
+                            setAnswers((previous) => ({
+                              ...previous,
+                              [key]: value,
+                            }))
+                          }
+                        />
+
+                        <span className="ueqs-circle" aria-hidden="true" />
+                      </label>
+                    ))}
+                  </div>
+
+                  <span className="ueqs-label ueqs-positive" dir="rtl">
+                    {positive}
+                  </span>
+                </div>
+              </fieldset>
+            ))}
+          </div>
+
+          {/* Submit questionnaire */}
+          <div className="ueqs-actions">
+            <button
+              type="submit"
+              className="phase-button"
+              disabled={busy || !allAnswered}
+            >
+              {busy ? "שומר נתונים..." : "שליחת השאלון"}
+            </button>
+          </div>
+        </form>
       </section>
     );
   }
 
-  // Final feedback phase.
+  /**
+   * Final feedback phase.
+   */
   if (phase === "final_feedback") {
     return (
       <section className="research-phase-panel">

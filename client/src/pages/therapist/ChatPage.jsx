@@ -272,12 +272,10 @@ export default function ChatPage() {
             participantToken,
           );
           break;
-
         case "questionnaire": {
           const result = await submitPostQuestionnaire(
             conversationId,
             payload.answers,
-            payload.experience,
             participantToken,
           );
 

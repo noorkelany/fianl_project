@@ -34,7 +34,7 @@ function handleError(error, res) {
     ["Invalid AI response", 502],
     ["Conversation scenario has changed", 409],
     ["Conversation prompt has changed", 409],
-    ["Invalid experience answers", 400],
+
     // Two-round research protocol errors.
     ["Invalid research protocol", 409],
     ["Messages are not allowed in the current phase", 409],
@@ -331,11 +331,10 @@ router.post(
     }
   },
 );
-
 /**
  * POST /api/conversations/:conversationId/questionnaire
  *
- * Stores the completed UMUX questionnaire.
+ * Stores the completed UEQ-S questionnaire.
  */
 router.post(
   "/:conversationId/questionnaire",
@@ -343,12 +342,11 @@ router.post(
   async (req, res) => {
     try {
       const { conversationId } = req.params;
-      const { answers, experience } = req.body || {};
+      const { answers } = req.body || {};
 
       const result = await conversationService.submitPostQuestionnaire(
         conversationId,
         answers,
-        experience,
       );
 
       return res.status(200).json({

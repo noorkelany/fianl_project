@@ -1096,15 +1096,11 @@ async function endConversation(conversationId) {
 
   return completedConversation;
 }
-
 /**
- * Stores the UMUX questionnaire and advances
+ * Stores the UEQ-S questionnaire and advances
  * the research process to the final feedback phase.
- */ async function submitPostQuestionnaire(
-  conversationId,
-  answers,
-  experience,
-) {
+ */
+async function submitPostQuestionnaire(conversationId, answers) {
   if (!mongoose.isObjectIdOrHexString(conversationId)) {
     throw new Error("Conversation not found");
   }
@@ -1145,10 +1141,9 @@ async function endConversation(conversationId) {
         throw new Error("Both interview rounds must be completed");
       }
 
-      const questionnaire = await questionnaireService.saveUMUX(
+      const questionnaire = await questionnaireService.saveUEQS(
         conversation,
         answers,
-        experience,
         session,
       );
 

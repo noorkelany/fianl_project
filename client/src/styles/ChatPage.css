@@ -460,56 +460,6 @@
   margin: 15px 0;
 }
 
-/* UMUX rating scale */
-
-.questionnaire-scale {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 24px;
-}
-
-.scale-button {
-  background-color: var(--surface-muted);
-  color: var(--text-color);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 18px 5px;
-  font-size: 21px;
-  font-weight: 600;
-}
-
-.scale-button:hover:not(:disabled) {
-  border-color: var(--accent-color);
-  background-color: var(--accent-soft);
-}
-
-.scale-button.selected {
-  background-color: var(--primary-color);
-  border-color: var(--primary-color);
-  color: var(--on-primary);
-}
-
-.scale-button:disabled {
-  opacity: 0.6;
-}
-
-.scale-labels {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--text-muted);
-  font-size: 13px;
-  margin-top: 12px;
-}
-
-.questionnaire-navigation {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 28px;
-}
-
 /* Mobile responsive design */
 
 @media (max-width: 600px) {
@@ -567,22 +517,285 @@
   .research-phase-panel h2 {
     font-size: 22px;
   }
+}
 
-  .questionnaire-scale {
-    gap: 4px;
+/* =========================================
+   UEQ-S User Experience Questionnaire
+   ========================================= */
+
+/* Questionnaire header */
+
+.ueqs-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.ueqs-header h2 {
+  color: var(--text-color);
+  font-size: 26px;
+  margin-bottom: 14px;
+}
+
+.ueqs-header p {
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1.8;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+/* Questionnaire progress */
+
+.ueqs-progress {
+  margin-bottom: 24px;
+}
+
+.ueqs-progress progress {
+  width: 100%;
+  height: 8px;
+  border: none;
+  border-radius: 20px;
+  overflow: hidden;
+  appearance: none;
+  background-color: var(--border-color);
+}
+
+.ueqs-progress progress::-webkit-progress-bar {
+  background-color: var(--border-color);
+}
+
+.ueqs-progress progress::-webkit-progress-value {
+  background-color: var(--accent-color);
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.ueqs-progress progress::-moz-progress-bar {
+  background-color: var(--accent-color);
+  border-radius: 20px;
+}
+
+.ueqs-progress p {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* Questionnaire layout */
+
+.ueqs-questions {
+  display: grid;
+  gap: 12px;
+}
+
+/* Individual question */
+
+.ueqs-question {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 12px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-muted);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+/* Answered question */
+
+.ueqs-question:has(input:checked) {
+  border-color: var(--accent-color);
+}
+
+/* Question number */
+
+.ueqs-question-number {
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Scale layout */
+
+.ueqs-scale-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(280px, 2fr) 1fr;
+  align-items: center;
+  direction: ltr;
+}
+
+/* Negative and positive labels */
+
+.ueqs-label {
+  color: var(--text-color);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.ueqs-negative {
+  text-align: left;
+}
+
+.ueqs-positive {
+  text-align: right;
+}
+
+/* Seven response options */
+
+.ueqs-scale-options {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+}
+
+/* Individual response option */
+
+.ueqs-option {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* Radio buttons */
+
+.ueqs-option input {
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  accent-color: var(--focus-color);
+  cursor: inherit;
+  transition: transform 0.2s ease;
+}
+
+/* Hover effect */
+
+.ueqs-option:hover input:not(:disabled) {
+  transform: scale(1.15);
+}
+
+/* Selected response */
+
+.ueqs-option input:checked {
+  accent-color: var(--focus-color);
+}
+
+/* Keyboard accessibility */
+
+.ueqs-option input:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 3px;
+}
+
+/* Disabled responses */
+
+.ueqs-option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ueqs-circle {
+  display: none;
+}
+
+/* Questionnaire submission */
+
+.ueqs-actions {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border-color);
+}
+
+.ueqs-actions .phase-button {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+}
+
+/* =========================================
+   Responsive design
+   ========================================= */
+
+@media (max-width: 760px) {
+  .ueqs-header h2 {
+    font-size: 22px;
   }
 
-  .scale-button {
-    padding: 14px 2px;
-    font-size: 17px;
+  .ueqs-header p {
+    font-size: 15px;
   }
 
-  .scale-labels {
-    font-size: 12px;
+  .ueqs-questions {
+    gap: 14px;
   }
 
-  .questionnaire-navigation .phase-button {
-    flex: 1;
-    padding: 12px;
+  .ueqs-question {
+    padding-inline: 6px;
   }
+
+  .ueqs-scale-row {
+    grid-template-columns: 1fr 1fr;
+    font-size: 14px;
+  }
+
+  .ueqs-scale-options {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .ueqs-label {
+    font-size: 14px;
+  }
+
+  .ueqs-question-number {
+    font-size: 13px;
+  }
+}
+
+/* Small mobile devices */
+
+@media (max-width: 400px) {
+  .ueqs-option input {
+    width: 19px;
+    height: 19px;
+  }
+
+  .ueqs-label {
+    font-size: 13px;
+  }
+
+  .ueqs-header h2 {
+    font-size: 20px;
+  }
+}
+
+/* UEQ-S numeric scale */
+
+.ueqs-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 0;
+}
+
+.ueqs-option-number {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ueqs-option.selected .ueqs-option-number {
+  color: var(--primary-color);
+  font-weight: 700;
+}
+
+.ueqs-option:hover .ueqs-option-number {
+  color: var(--accent-color);
 }

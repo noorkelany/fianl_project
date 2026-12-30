@@ -166,7 +166,7 @@ async function getConversationById(conversationId) {
     conversation.conversationType === "human_to_ai"
       ? await Questionnaire.findOne({
           conversationId: conversation._id,
-          questionnaireType: "UMUX",
+          questionnaireType: "UEQ-S",
         }).lean()
       : null;
 
@@ -486,7 +486,7 @@ async function getResearchAnalytics(includeTestData = false) {
     conversationId: {
       $in: completed.map((item) => item._id),
     },
-    questionnaireType: "UMUX",
+    questionnaireType: "UEQ-S",
   }).lean();
 
   function average(values) {
@@ -721,21 +721,23 @@ async function getResearchAnalytics(includeTestData = false) {
         .length,
     },
 
+    /**
+     * UEQ-S questionnaire statistics.
+     */
     questionnaires: {
       total: questionnaires.length,
-      averageUMUX: average(questionnaires.map((item) => item.score)),
-      averageFeedbackUsefulness: average(
-        questionnaires.map((item) => item.experience?.feedbackUsefulness),
+
+      averagePragmaticQuality: average(
+        questionnaires.map((item) => item.scores?.pragmaticQuality),
       ),
-      averagePatientRealism: average(
-        questionnaires.map((item) => item.experience?.patientRealism),
+
+      averageHedonicQuality: average(
+        questionnaires.map((item) => item.scores?.hedonicQuality),
       ),
-      suggestions: questionnaires
-        .filter((item) => item.experience?.suggestions?.trim())
-        .map((item) => ({
-          conversationId: item.conversationId,
-          text: item.experience.suggestions,
-        })),
+
+      averageOverallScore: average(
+        questionnaires.map((item) => item.scores?.overallScore),
+      ),
     },
 
     rounds,

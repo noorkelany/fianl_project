@@ -1,14 +1,14 @@
 /**
  * Questionnaire Model
  *
- * Stores participant responses and usability
- * scores for the UMUX questionnaire.
+ * Stores participant responses and scores
+ * for the UEQ-S questionnaire.
  */
 
 const mongoose = require("mongoose");
 
 /**
- * Defines a validated questionnaire answer.
+ * Defines a validated UEQ-S answer.
  */
 const answerField = {
   type: Number,
@@ -22,26 +22,18 @@ const answerField = {
 };
 
 /**
- * Stores additional user experience responses.
+ * Defines a UEQ-S score between -3 and +3.
  */
-const experienceSchema = new mongoose.Schema(
-  {
-    feedbackUsefulness: answerField,
+const scoreField = {
+  type: Number,
+  required: true,
+  min: -3,
+  max: 3,
+};
 
-    patientRealism: answerField,
-
-    suggestions: {
-      type: String,
-      trim: true,
-      maxlength: 2000,
-      default: "",
-    },
-  },
-  {
-    _id: false,
-  },
-);
-
+/**
+ * Defines the questionnaire schema.
+ */
 const questionnaireSchema = new mongoose.Schema(
   {
     participantId: {
@@ -60,8 +52,8 @@ const questionnaireSchema = new mongoose.Schema(
 
     questionnaireType: {
       type: String,
-      enum: ["UMUX"],
-      default: "UMUX",
+      enum: ["UEQ-S"],
+      required: true,
       immutable: true,
     },
 
@@ -71,23 +63,27 @@ const questionnaireSchema = new mongoose.Schema(
       immutable: true,
     },
 
+    /**
+     * Eight UEQ-S questionnaire answers.
+     */
     answers: {
       q1: answerField,
       q2: answerField,
       q3: answerField,
       q4: answerField,
+      q5: answerField,
+      q6: answerField,
+      q7: answerField,
+      q8: answerField,
     },
 
-    experience: {
-      type: experienceSchema,
-      default: undefined,
-    },
-
-    score: {
-      type: Number,
-      required: true,
-      min: 0,
-      max: 100,
+    /**
+     * Calculated UEQ-S scores.
+     */
+    scores: {
+      pragmaticQuality: scoreField,
+      hedonicQuality: scoreField,
+      overallScore: scoreField,
     },
 
     submittedAt: {

@@ -71,7 +71,7 @@ async function getResearchData(includeTestData = false) {
 
       Questionnaire.find({
         conversationId: { $in: conversationIds },
-        questionnaireType: "UMUX",
+        questionnaireType: "UEQ-S",
       }).lean(),
     ],
   );
@@ -343,15 +343,20 @@ async function exportCSV(includeTestData = false) {
     "Reflection Submitted At",
 
     "Questionnaire Version",
-    "UMUX Q1",
-    "UMUX Q2",
-    "UMUX Q3",
-    "UMUX Q4",
-    "UMUX Score",
 
-    "Feedback Usefulness",
-    "Patient Realism",
-    "User Suggestions",
+    "UEQ-S Q1",
+    "UEQ-S Q2",
+    "UEQ-S Q3",
+    "UEQ-S Q4",
+    "UEQ-S Q5",
+    "UEQ-S Q6",
+    "UEQ-S Q7",
+    "UEQ-S Q8",
+
+    "UEQ-S Pragmatic Quality",
+    "UEQ-S Hedonic Quality",
+    "UEQ-S Overall Score",
+
     "Questionnaire Submitted At",
     "Self Assessment Version",
     "PRE Assessment Version",
@@ -540,16 +545,22 @@ async function exportCSV(includeTestData = false) {
       conversation.selfReflection?.submittedAt,
 
       questionnaire?.questionnaireVersion,
+
       questionnaire?.answers?.q1,
       questionnaire?.answers?.q2,
       questionnaire?.answers?.q3,
       questionnaire?.answers?.q4,
-      questionnaire?.score,
+      questionnaire?.answers?.q5,
+      questionnaire?.answers?.q6,
+      questionnaire?.answers?.q7,
+      questionnaire?.answers?.q8,
 
-      questionnaire?.experience?.feedbackUsefulness,
-      questionnaire?.experience?.patientRealism,
-      questionnaire?.experience?.suggestions,
+      questionnaire?.scores?.pragmaticQuality,
+      questionnaire?.scores?.hedonicQuality,
+      questionnaire?.scores?.overallScore,
+
       questionnaire?.submittedAt,
+
       assessmentVersion,
 
       preVersion,
@@ -559,7 +570,6 @@ async function exportCSV(includeTestData = false) {
       postAssessment?.submittedAt,
 
       isHuman ? validPair : null,
-
       ...SELF_ASSESSMENT_VERSIONS.flatMap((version) => {
         const keys = SELF_ASSESSMENT_KEYS[version];
 
